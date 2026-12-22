@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+const rawSocketUrl = import.meta.env.VITE_SOCKET_URL?.trim();
+const SOCKET_URL = rawSocketUrl ? rawSocketUrl.replace(/\/+$/, '') : undefined;
 
 export const createSocket = (token) => {
   return io(SOCKET_URL, {
