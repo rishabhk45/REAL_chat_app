@@ -43,3 +43,16 @@ export const createRoomSchema = z.object({
     .optional()
     .default(''),
 });
+
+export const updateProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .max(40, 'Display name cannot exceed 40 characters')
+    .optional(),
+  avatar: z
+    .string()
+    .trim()
+    .max(300, 'Avatar value is too long')
+    .optional(),
+});

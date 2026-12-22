@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import Avatar from './Avatar.jsx';
+import ProfileModal from './ProfileModal.jsx';
 
 function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   const { user, logout } = useAuth();
@@ -16,6 +18,7 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   const [roomName, setRoomName] = useState('');
   const [roomDescription, setRoomDescription] = useState('');
   const [creating, setCreating] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const fetchRooms = useCallback(async () => {
     setError('');
@@ -101,14 +104,32 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
-        <div>
-          <h1 className="sidebar-brand">Chat App</h1>
-          <p className="sidebar-user">{user?.username}</p>
-        </div>
+        <button
+          type="button"
+          className="sidebar-profile-btn"
+          onClick={() => setShowProfileModal(true)}
+          title="Edit profile and avatar"
+        >
+          <Avatar
+            name={user?.displayName || user?.username}
+            avatar={user?.avatar}
+            size={36}
+          />
+          <div className="sidebar-profile-text">
+            <h1 className="sidebar-brand">Chat App</h1>
+            <p className="sidebar-user">
+              {user?.displayName || user?.username}
+            </p>
+          </div>
+        </button>
         <button type="button" className="btn-secondary btn-sm" onClick={logout}>
           Log Out
         </button>
       </div>
+
+      {showProfileModal && (
+        <ProfileModal onClose={() => setShowProfileModal(false)} />
+      )}
 
       <div className="sidebar-section-header">
         <h2>Rooms</h2>

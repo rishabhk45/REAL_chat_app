@@ -112,3 +112,29 @@ export const login = async (req, res) => {
 export const getMe = async (req, res) => {
   return res.status(200).json({ user: req.user });
 };
+
+export const updateProfile = async (req, res, next) => {
+  try {
+    const updates = {};
+    if (typeof req.body.displayName === 'string') {
+      updates.displayName = req.body.displayName;
+    }
+    if (typeof req.body.avatar === 'string') {
+      updates.avatar = req.body.avatar;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: updates },
+      { returnDocument: 'after', runValidators: true }
+    ).select('-password');
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    return res.status(200).json({ user: updatedUser.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+};

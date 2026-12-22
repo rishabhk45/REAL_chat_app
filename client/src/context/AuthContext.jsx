@@ -83,6 +83,15 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
+  const updateProfile = useCallback(async ({ displayName, avatar }) => {
+    const { data } = await api.patch('/auth/profile', { displayName, avatar });
+    if (data?.user) {
+      localStorage.setItem('user', JSON.stringify(data.user));
+      setUser(data.user);
+    }
+    return data.user;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -92,6 +101,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(token && user),
         login,
         register,
+        updateProfile,
         logout,
       }}
     >
