@@ -49,6 +49,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
 
@@ -188,6 +189,11 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       typingTimersRef.current.set(typingId, timer);
     };
 
+    const handleMessageDeleted = (payload) => {
+      if (payload?.roomId !== room._id || !payload?.messageId) return;
+      setMessages((prev) => prev.filter((msg) => msg._id !== payload.messageId));
+    };
+
     const handleSocketError = (payload) => {
       if (payload?.message) {
         setError(payload.message);
@@ -197,6 +203,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     socket.on('newMessage', handleNewMessage);
     socket.on('onlineUsers', handleOnlineUsers);
     socket.on('userTyping', handleUserTyping);
+    socket.on('messageDeleted', handleMessageDeleted);
     socket.on('roomError', handleSocketError);
     socket.on('messageError', handleSocketError);
     socket.on('connect', joinCurrentRoom);
@@ -222,6 +229,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       socket.off('newMessage', handleNewMessage);
       socket.off('onlineUsers', handleOnlineUsers);
       socket.off('userTyping', handleUserTyping);
+      socket.off('messageDeleted', handleMessageDeleted);
       socket.off('roomError', handleSocketError);
       socket.off('messageError', handleSocketError);
       socket.off('connect', joinCurrentRoom);
@@ -323,6 +331,22 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   } else if (typingNames.length > 2) {
     typingText = `${typingNames.length} people are typing...`;
   }
+
+  const handleDeleteMessage = async (messageId) => {
+    const confirmed = window.confirm('Delete this message? This cannot be undone.');
+    if (!confirmed) return;
+
+    setError('');
+    setDeletingId(messageId);
+    try {
+      await api.delete(`/messages/${messageId}`);
+      setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete message.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const sendCurrentMessage = () => {
     const trimmed = draft.trim();
@@ -431,11 +455,24 @@ function ChatRoom({ room, onOnlineUsersChange }) {
                       </div>
                     )}
                     <p className="message-content">{message.content}</p>
-                    {isGrouped && (
-                      <span className="message-time-compact">
-                        {formatTimestamp(message.createdAt)}
-                      </span>
-                    )}
+                    <div className="message-footer">
+                      {isGrouped && (
+                        <span className="message-time-compact">
+                          {formatTimestamp(message.createdAt)}
+                        </span>
+                      )}
+                      {isOwn && (
+                        <button
+                          type="button"
+                          className="message-delete-btn"
+                          onClick={() => handleDeleteMessage(message._id)}
+                          disabled={deletingId === message._id}
+                          aria-label="Delete message"
+                        >
+                          {deletingId === message._id ? 'Deleting...' : 'Delete'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

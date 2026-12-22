@@ -72,3 +72,41 @@ export const getRoomMessages = async (req, res) => {
     return res.status(500).json({ message: 'Server error while fetching messages' });
   }
 };
+
+export const deleteMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid message ID' });
+    }
+
+    const message = await Message.findById(id);
+    if (!message) {
+      return res.status(404).json({ message: 'Message not found' });
+    }
+
+    if (message.sender.toString() !== req.user._id.toString()) {
+      return res
+        .status(403)
+        .json({ message: 'You can only delete your own messages' });
+    }
+
+    const roomId = message.room.toString();
+    await message.deleteOne();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(roomId).emit('messageDeleted', { roomId, messageId: id });
+    }
+
+    return res.status(200).json({
+      message: 'Message deleted',
+      roomId,
+      messageId: id,
+    });
+  } catch (error) {
+    console.error('Delete message error:', error.message);
+    return res.status(500).json({ message: 'Server error while deleting message' });
+  }
+};

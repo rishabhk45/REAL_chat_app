@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import roomRoutes from './routes/roomRoutes.js';
+import messageRoutes from './routes/messageRoutes.js';
 import socketAuth from './middleware/socketAuth.js';
 import { registerChatHandlers } from './socket/chatHandlers.js';
 
@@ -23,6 +24,8 @@ const io = new Server(httpServer, {
     credentials: true,
   },
 });
+
+app.set('io', io);
 
 app.use(
   cors({
@@ -43,6 +46,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
+app.use('/api/messages', messageRoutes);
 
 io.use(socketAuth);
 

@@ -366,11 +366,39 @@
 }
 
 .message-time-compact {
-  display: block;
-  margin-top: 0.15rem;
   font-size: 0.66rem;
-  opacity: 0.65;
-  text-align: right;
+  opacity: 0.7;
+}
+
+.message-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.message-delete-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+  opacity: 0.8;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.message-delete-btn:hover:not(:disabled) {
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.message-delete-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .jump-to-latest-btn {
