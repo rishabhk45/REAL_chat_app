@@ -8,6 +8,7 @@ import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import roomRoutes from './routes/roomRoutes.js';
 import socketAuth from './middleware/socketAuth.js';
+import { registerChatHandlers } from './socket/chatHandlers.js';
 
 dotenv.config();
 
@@ -47,6 +48,8 @@ io.use(socketAuth);
 
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id} (${socket.data.user?.username})`);
+
+  registerChatHandlers(io, socket);
 
   socket.on('disconnect', () => {
     console.log(`Socket disconnected: ${socket.id} (${socket.data.user?.username})`);
