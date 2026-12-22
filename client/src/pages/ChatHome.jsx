@@ -12,6 +12,8 @@ function ChatHome() {
   const [activeRoom, setActiveRoom] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [onlineOpen, setOnlineOpen] = useState(false);
 
   const activeRoomIdRef = useRef(null);
   const seenMessageIdsRef = useRef(new Set());
@@ -20,8 +22,20 @@ function ChatHome() {
     activeRoomIdRef.current = activeRoom?._id || null;
   }, [activeRoom]);
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+        setOnlineOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const handleSelectRoom = useCallback((room) => {
     setActiveRoom(room);
+    setSidebarOpen(false);
     if (room?._id) {
       setUnreadCounts((prev) => {
         if (!prev[room._id]) return prev;
@@ -71,13 +85,63 @@ function ChatHome() {
     };
   }, [socket, user?._id]);
 
+  const anyDrawerOpen = sidebarOpen || onlineOpen;
+
   return (
-    <div className="chat-layout">
-      <Sidebar
-        activeRoom={activeRoom}
-        onSelectRoom={handleSelectRoom}
-        unreadCounts={unreadCounts}
-      />
+    <div className={`chat-layout ${activeRoom ? 'with-online' : ''}`}>
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          aria-label="Toggle rooms menu"
+          aria-expanded={sidebarOpen}
+          onClick={() => {
+            setOnlineOpen(false);
+            setSidebarOpen((prev) => !prev);
+          }}
+        >
+          ☰
+        </button>
+        <span className="mobile-topbar-title">
+          {activeRoom ? `# ${activeRoom.name}` : 'Chat App'}
+        </span>
+        {activeRoom ? (
+          <button
+            type="button"
+            className="mobile-online-btn"
+            aria-label="Toggle online users"
+            aria-expanded={onlineOpen}
+            onClick={() => {
+              setSidebarOpen(false);
+              setOnlineOpen((prev) => !prev);
+            }}
+          >
+            Online ({onlineUsers.length})
+          </button>
+        ) : (
+          <span className="mobile-topbar-spacer" />
+        )}
+      </header>
+
+      {anyDrawerOpen && (
+        <div
+          className="drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => {
+            setSidebarOpen(false);
+            setOnlineOpen(false);
+          }}
+        />
+      )}
+
+      <div className={`sidebar-drawer ${sidebarOpen ? 'open' : ''}`}>
+        <Sidebar
+          activeRoom={activeRoom}
+          onSelectRoom={handleSelectRoom}
+          unreadCounts={unreadCounts}
+        />
+      </div>
+
       <main className="chat-main">
         {connectionError && (
           <div className="socket-error-banner" role="alert">
@@ -93,7 +157,12 @@ function ChatHome() {
           </div>
         )}
       </main>
-      {activeRoom && <OnlineUsers users={onlineUsers} />}
+
+      {activeRoom && (
+        <div className={`online-drawer ${onlineOpen ? 'open' : ''}`}>
+          <OnlineUsers users={onlineUsers} />
+        </div>
+      )}
     </div>
   );
 }
