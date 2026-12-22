@@ -48,6 +48,38 @@
   color: var(--muted);
 }
 
+.create-room-form {
+  margin: 0.35rem 1rem 0.65rem;
+  padding: 0.75rem;
+  background-color: var(--bg);
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.create-room-form input {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.create-room-form input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.create-room-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .sidebar-feedback {
   margin: 0.4rem 1.15rem;
   padding: 0.55rem 0.75rem;

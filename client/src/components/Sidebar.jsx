@@ -8,7 +8,13 @@ function Sidebar({ activeRoom, onSelectRoom }) {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [joiningId, setJoiningId] = useState(null);
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [roomName, setRoomName] = useState('');
+  const [roomDescription, setRoomDescription] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const fetchRooms = useCallback(async () => {
     setError('');
@@ -37,6 +43,7 @@ function Sidebar({ activeRoom, onSelectRoom }) {
   const handleJoin = async (e, roomId) => {
     e.stopPropagation();
     setError('');
+    setSuccess('');
     setJoiningId(roomId);
     try {
       const { data } = await api.post(`/rooms/${roomId}/join`);
@@ -49,6 +56,38 @@ function Sidebar({ activeRoom, onSelectRoom }) {
       setError(err.response?.data?.message || 'Failed to join room.');
     } finally {
       setJoiningId(null);
+    }
+  };
+
+  const handleCreateRoom = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const trimmedName = roomName.trim();
+    if (!trimmedName) {
+      setError('Room name is required.');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const { data } = await api.post('/rooms', {
+        name: trimmedName,
+        description: roomDescription.trim(),
+      });
+      await fetchRooms();
+      if (data.room) {
+        onSelectRoom(data.room);
+      }
+      setRoomName('');
+      setRoomDescription('');
+      setShowCreateForm(false);
+      setSuccess(`Room "#${trimmedName}" created.`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create room.');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -66,11 +105,65 @@ function Sidebar({ activeRoom, onSelectRoom }) {
 
       <div className="sidebar-section-header">
         <h2>Rooms</h2>
+        <button
+          type="button"
+          className="btn-primary btn-sm"
+          onClick={() => {
+            setError('');
+            setSuccess('');
+            setShowCreateForm((prev) => !prev);
+          }}
+        >
+          {showCreateForm ? 'Close' : '+ Create Room'}
+        </button>
       </div>
+
+      {showCreateForm && (
+        <form className="create-room-form" onSubmit={handleCreateRoom} noValidate>
+          <input
+            type="text"
+            placeholder="Room name"
+            aria-label="Room name"
+            value={roomName}
+            onChange={(e) => setRoomName(e.target.value)}
+            required
+          />
+          <input
+            type="text"
+            placeholder="Description (optional)"
+            aria-label="Room description"
+            value={roomDescription}
+            onChange={(e) => setRoomDescription(e.target.value)}
+          />
+          <div className="create-room-actions">
+            <button type="submit" className="btn-primary btn-sm" disabled={creating}>
+              {creating ? 'Creating...' : 'Create'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => {
+                setShowCreateForm(false);
+                setRoomName('');
+                setRoomDescription('');
+                setError('');
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {error && (
         <div className="sidebar-feedback sidebar-error" role="alert">
           {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="sidebar-feedback sidebar-success" role="status">
+          {success}
         </div>
       )}
 
