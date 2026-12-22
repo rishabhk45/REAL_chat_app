@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-function Sidebar({ activeRoom, onSelectRoom }) {
+function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   const { user, logout } = useAuth();
 
   const [rooms, setRooms] = useState([]);
@@ -176,6 +176,7 @@ function Sidebar({ activeRoom, onSelectRoom }) {
           rooms.map((room) => {
             const active = activeRoom?._id === room._id;
             const joined = isMember(room);
+            const unread = unreadCounts[room._id] || 0;
 
             return (
               <div
@@ -197,6 +198,15 @@ function Sidebar({ activeRoom, onSelectRoom }) {
                     <span className="room-item-desc">{room.description}</span>
                   )}
                 </div>
+
+                {joined && unread > 0 && (
+                  <span
+                    className="unread-badge"
+                    aria-label={`${unread} unread message${unread === 1 ? '' : 's'}`}
+                  >
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
 
                 {!joined && (
                   <button

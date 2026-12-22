@@ -75,6 +75,8 @@ export const registerChatHandlers = (io, socket) => {
   const user = socket.data.user;
   const userId = user._id.toString();
 
+  socket.join(`user:${userId}`);
+
   socket.on('joinRoom', async (roomId, ack) => {
     try {
       if (!roomId || !mongoose.Types.ObjectId.isValid(roomId)) {
@@ -183,6 +185,16 @@ export const registerChatHandlers = (io, socket) => {
       await createdMessage.populate('sender', 'username');
 
       io.to(roomId).emit('newMessage', createdMessage);
+      for (const memberId of room.members) {
+        const targetId = memberId.toString();
+        if (targetId !== userId) {
+          io.to(`user:${targetId}`).emit('roomNotification', {
+            roomId,
+            messageId: createdMessage._id.toString(),
+            senderId: userId,
+          });
+        }
+      }
       ack?.({ ok: true, message: createdMessage });
     } catch (error) {
       console.error('sendMessage error:', error.message);
