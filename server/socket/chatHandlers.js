@@ -2,8 +2,78 @@ import mongoose from 'mongoose';
 import Message from '../models/Message.js';
 import Room from '../models/Room.js';
 
+// roomId -> Map<userId, { user: { _id, username, avatar }, sockets: Set<socketId> }>
+const roomPresence = new Map();
+// socketId -> Set<roomId>
+const socketRooms = new Map();
+
+const getOnlineUsersForRoom = (roomId) => {
+  const membersMap = roomPresence.get(roomId);
+  if (!membersMap) return [];
+  return Array.from(membersMap.values()).map((entry) => entry.user);
+};
+
+const emitOnlineUsers = (io, roomId) => {
+  io.to(roomId).emit('onlineUsers', {
+    roomId,
+    users: getOnlineUsersForRoom(roomId),
+  });
+};
+
+const addPresence = (io, roomId, socket, user) => {
+  const userId = user._id.toString();
+
+  if (!roomPresence.has(roomId)) {
+    roomPresence.set(roomId, new Map());
+  }
+  const membersMap = roomPresence.get(roomId);
+  if (!membersMap.has(userId)) {
+    membersMap.set(userId, {
+      user: {
+        _id: userId,
+        username: user.username,
+        avatar: user.avatar || '',
+      },
+      sockets: new Set(),
+    });
+  }
+  membersMap.get(userId).sockets.add(socket.id);
+
+  if (!socketRooms.has(socket.id)) {
+    socketRooms.set(socket.id, new Set());
+  }
+  socketRooms.get(socket.id).add(roomId);
+
+  emitOnlineUsers(io, roomId);
+};
+
+const removePresence = (io, roomId, socketId, userId) => {
+  const membersMap = roomPresence.get(roomId);
+  if (membersMap && membersMap.has(userId)) {
+    const entry = membersMap.get(userId);
+    entry.sockets.delete(socketId);
+    if (entry.sockets.size === 0) {
+      membersMap.delete(userId);
+    }
+    if (membersMap.size === 0) {
+      roomPresence.delete(roomId);
+    }
+  }
+
+  const roomsForSocket = socketRooms.get(socketId);
+  if (roomsForSocket) {
+    roomsForSocket.delete(roomId);
+    if (roomsForSocket.size === 0) {
+      socketRooms.delete(socketId);
+    }
+  }
+
+  emitOnlineUsers(io, roomId);
+};
+
 export const registerChatHandlers = (io, socket) => {
   const user = socket.data.user;
+  const userId = user._id.toString();
 
   socket.on('joinRoom', async (roomId, ack) => {
     try {
@@ -21,7 +91,7 @@ export const registerChatHandlers = (io, socket) => {
       }
 
       const isMember = room.members.some(
-        (memberId) => memberId.toString() === user._id.toString()
+        (memberId) => memberId.toString() === userId
       );
       if (!isMember) {
         const message = 'You must be a member of this room to join';
@@ -30,6 +100,7 @@ export const registerChatHandlers = (io, socket) => {
       }
 
       await socket.join(roomId);
+      addPresence(io, roomId, socket, user);
       ack?.({ ok: true, roomId });
     } catch (error) {
       console.error('joinRoom error:', error.message);
@@ -43,6 +114,7 @@ export const registerChatHandlers = (io, socket) => {
     try {
       if (roomId && typeof roomId === 'string') {
         await socket.leave(roomId);
+        removePresence(io, roomId, socket.id, userId);
       }
       ack?.({ ok: true, roomId });
     } catch (error) {
@@ -82,7 +154,7 @@ export const registerChatHandlers = (io, socket) => {
       }
 
       const isMember = room.members.some(
-        (memberId) => memberId.toString() === user._id.toString()
+        (memberId) => memberId.toString() === userId
       );
       if (!isMember) {
         const message = 'You must be a member of this room to send messages';
@@ -107,4 +179,14 @@ export const registerChatHandlers = (io, socket) => {
       ack?.({ ok: false, error: message });
     }
   });
+
+  socket.on('disconnect', () => {
+    const roomsForSocket = socketRooms.get(socket.id);
+    if (!roomsForSocket) return;
+    for (const roomId of Array.from(roomsForSocket)) {
+      removePresence(io, roomId, socket.id, userId);
+    }
+  });
 };
+
+export { getOnlineUsersForRoom };
