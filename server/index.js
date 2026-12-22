@@ -23,16 +23,18 @@ const app = express();
 const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;
 
+const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, '');
+
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
-  .map((origin) => origin.trim())
+  .map(normalizeOrigin)
   .filter(Boolean);
 
 const corsOriginCheck = (origin, callback) => {
-  if (!origin || allowedOrigins.includes(origin)) {
+  if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
     return callback(null, true);
   }
-  return callback(new AppError('Origin not allowed by CORS', 403));
+  return callback(new AppError(`Origin not allowed by CORS: ${origin}`, 403));
 };
 
 const corsOptions = {
@@ -47,9 +49,14 @@ const io = new Server(httpServer, {
     origin: corsOriginCheck,
     credentials: true,
     methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   },
+  transports: ['websocket', 'polling'],
+  pingTimeout: 60000,
+  pingInterval: 25000,
 });
 
+app.set('trust proxy', 1);
 app.set('io', io);
 app.disable('x-powered-by');
 
