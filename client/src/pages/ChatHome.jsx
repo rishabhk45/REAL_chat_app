@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import ChatRoom from '../components/ChatRoom.jsx';
+import OnlineUsers from '../components/OnlineUsers.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import './ChatHome.css';
 
 function ChatHome() {
   const [activeRoom, setActiveRoom] = useState(null);
+  const [onlineUsers, setOnlineUsers] = useState([]);
   const { connectionError } = useSocket();
 
   return (
@@ -18,7 +20,7 @@ function ChatHome() {
           </div>
         )}
         {activeRoom ? (
-          <ChatRoom room={activeRoom} />
+          <ChatRoom room={activeRoom} onOnlineUsersChange={setOnlineUsers} />
         ) : (
           <div className="chat-placeholder">
             <h2>Select a room</h2>
@@ -26,6 +28,7 @@ function ChatHome() {
           </div>
         )}
       </main>
+      {activeRoom && <OnlineUsers users={onlineUsers} />}
     </div>
   );
 }

@@ -37,7 +37,7 @@ const formatTimestamp = (isoString) => {
   return `${day}, ${time}`;
 };
 
-function ChatRoom({ room }) {
+function ChatRoom({ room, onOnlineUsersChange }) {
   const { user } = useAuth();
   const { socket, connected } = useSocket();
   const [messages, setMessages] = useState([]);
@@ -139,6 +139,12 @@ function ChatRoom({ room }) {
       }
     };
 
+    const handleOnlineUsers = (payload) => {
+      if (payload?.roomId === room._id && Array.isArray(payload.users)) {
+        onOnlineUsersChange?.(payload.users);
+      }
+    };
+
     const handleSocketError = (payload) => {
       if (payload?.message) {
         setError(payload.message);
@@ -146,6 +152,7 @@ function ChatRoom({ room }) {
     };
 
     socket.on('newMessage', handleNewMessage);
+    socket.on('onlineUsers', handleOnlineUsers);
     socket.on('roomError', handleSocketError);
     socket.on('messageError', handleSocketError);
     socket.on('connect', joinCurrentRoom);
@@ -156,12 +163,14 @@ function ChatRoom({ room }) {
 
     return () => {
       socket.emit('leaveRoom', room._id);
+      onOnlineUsersChange?.([]);
       socket.off('newMessage', handleNewMessage);
+      socket.off('onlineUsers', handleOnlineUsers);
       socket.off('roomError', handleSocketError);
       socket.off('messageError', handleSocketError);
       socket.off('connect', joinCurrentRoom);
     };
-  }, [socket, room._id, user?._id]);
+  }, [socket, room._id, user?._id, onOnlineUsersChange]);
 
   useEffect(() => {
     if (loading || messages.length === 0) return;

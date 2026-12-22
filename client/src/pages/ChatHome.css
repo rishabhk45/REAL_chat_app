@@ -422,8 +422,73 @@
   font-size: 0.9rem;
 }
 
+.online-panel {
+  width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  border-left: 1px solid #e5e7eb;
+}
+
+.online-panel-header {
+  padding: 1rem 1rem 0.65rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.online-panel-header h2 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.online-user-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.online-user-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+}
+
+.online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  flex-shrink: 0;
+}
+
+.online-username {
+  font-size: 0.88rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .online-panel {
+    width: 170px;
+  }
+}
+
 @media (max-width: 720px) {
   .sidebar {
     width: 220px;
+  }
+
+  .online-panel {
+    display: none;
   }
 }
