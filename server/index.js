@@ -9,6 +9,7 @@ import authRoutes from './routes/authRoutes.js';
 import roomRoutes from './routes/roomRoutes.js';
 import messageRoutes from './routes/messageRoutes.js';
 import socketAuth from './middleware/socketAuth.js';
+import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 import { registerChatHandlers } from './socket/chatHandlers.js';
 
 dotenv.config();
@@ -47,6 +48,9 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/messages', messageRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 io.use(socketAuth);
 

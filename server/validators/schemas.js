@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
+
+export const registerSchema = z.object({
+  username: z
+    .string({ error: 'Username is required' })
+    .trim()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username cannot exceed 30 characters'),
+  email: z
+    .string({ error: 'Email is required' })
+    .trim()
+    .toLowerCase()
+    .regex(EMAIL_REGEX, 'Please provide a valid email address'),
+  password: z
+    .string({ error: 'Password is required' })
+    .min(6, 'Password must be at least 6 characters')
+    .max(128, 'Password cannot exceed 128 characters'),
+});
+
+export const loginSchema = z.object({
+  email: z
+    .string({ error: 'Email is required' })
+    .trim()
+    .toLowerCase()
+    .regex(EMAIL_REGEX, 'Please provide a valid email address'),
+  password: z
+    .string({ error: 'Password is required' })
+    .min(1, 'Password is required'),
+});
+
+export const createRoomSchema = z.object({
+  name: z
+    .string({ error: 'Room name is required' })
+    .trim()
+    .min(1, 'Room name is required')
+    .max(50, 'Room name cannot exceed 50 characters'),
+  description: z
+    .string()
+    .trim()
+    .max(200, 'Description cannot exceed 200 characters')
+    .optional()
+    .default(''),
+});
