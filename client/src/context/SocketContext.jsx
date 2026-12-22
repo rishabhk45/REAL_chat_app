@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { createSocket } from '../socket.js';
 import { useAuth } from './AuthContext.jsx';
 
@@ -29,13 +30,18 @@ export function SocketProvider({ children }) {
       setConnectionError('');
     };
 
-    const handleDisconnect = () => {
+    const handleDisconnect = (reason) => {
       setConnected(false);
+      if (reason && reason !== 'io client disconnect') {
+        toast.error('Disconnected from chat server', { id: 'socket-disconnect' });
+      }
     };
 
     const handleConnectError = (err) => {
       setConnected(false);
-      setConnectionError(err?.message || 'Unable to connect to real-time server.');
+      const message = err?.message || 'Unable to connect to real-time server.';
+      setConnectionError(message);
+      toast.error(message, { id: 'socket-error' });
     };
 
     socketInstance.on('connect', handleConnect);

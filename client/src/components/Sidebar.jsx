@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -51,9 +52,12 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
       setRooms((prev) =>
         prev.map((room) => (room._id === roomId ? updatedRoom : room))
       );
+      toast.success(`Joined #${updatedRoom.name}`);
       onSelectRoom(updatedRoom);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to join room.');
+      const message = err.response?.data?.message || 'Failed to join room.';
+      setError(message);
+      toast.error(message);
     } finally {
       setJoiningId(null);
     }
@@ -84,8 +88,11 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
       setRoomDescription('');
       setShowCreateForm(false);
       setSuccess(`Room "#${trimmedName}" created.`);
+      toast.success(`Room "#${trimmedName}" created`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create room.');
+      const message = err.response?.data?.message || 'Failed to create room.';
+      setError(message);
+      toast.error(message);
     } finally {
       setCreating(false);
     }

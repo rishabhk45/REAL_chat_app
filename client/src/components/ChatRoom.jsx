@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
@@ -393,8 +394,11 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     try {
       await api.delete(`/messages/${messageId}`);
       setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+      toast.success('Message deleted');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete message.');
+      const message = err.response?.data?.message || 'Failed to delete message.';
+      setError(message);
+      toast.error(message);
     } finally {
       setDeletingId(null);
     }
