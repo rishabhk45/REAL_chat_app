@@ -8,7 +8,7 @@ import './ChatHome.css';
 
 function ChatHome() {
   const { user } = useAuth();
-  const { socket, connectionError } = useSocket();
+  const { socket, reconnecting, connectionError } = useSocket();
   const [activeRoom, setActiveRoom] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [unreadCounts, setUnreadCounts] = useState({});
@@ -143,7 +143,12 @@ function ChatHome() {
       </div>
 
       <main className="chat-main">
-        {connectionError && (
+        {reconnecting && (
+          <div className="socket-reconnecting-banner" role="status">
+            Reconnecting...
+          </div>
+        )}
+        {!reconnecting && connectionError && (
           <div className="socket-error-banner" role="alert">
             Real-time connection error: {connectionError}
           </div>
