@@ -13,7 +13,7 @@ const formatTime = (isoString) => {
 
 function ChatRoom({ room }) {
   const { user } = useAuth();
-  const { socket } = useSocket();
+  const { socket, connected } = useSocket();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -108,10 +108,32 @@ function ChatRoom({ room }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  const sendCurrentMessage = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || !socket || !connected) return;
+
+    setError('');
+    const previousDraft = draft;
+    setDraft('');
+
+    socket.emit('sendMessage', { roomId: room._id, content: trimmed }, (ack) => {
+      if (ack && !ack.ok) {
+        setError(ack.error || 'Failed to send message.');
+        setDraft(previousDraft);
+      }
+    });
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!draft.trim()) return;
-    // Real-time sending will be wired up with Socket.IO in the next phase.
+    sendCurrentMessage();
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendCurrentMessage();
+    }
   };
 
   return (
@@ -128,13 +150,15 @@ function ChatRoom({ room }) {
         </span>
       </header>
 
+      {error && (
+        <div className="sidebar-feedback sidebar-error chat-inline-error" role="alert">
+          {error}
+        </div>
+      )}
+
       <div className="message-list">
         {loading ? (
           <p className="chat-status">Loading messages...</p>
-        ) : error ? (
-          <div className="sidebar-feedback sidebar-error" role="alert">
-            {error}
-          </div>
         ) : messages.length === 0 ? (
           <p className="chat-status">No messages yet. Start the conversation!</p>
         ) : (
@@ -173,20 +197,24 @@ function ChatRoom({ room }) {
       </div>
 
       <form className="message-input-form" onSubmit={handleSubmit}>
-        <input
-          type="text"
+        <textarea
+          rows={1}
           className="message-input"
-          placeholder={`Message #${room.name} (real-time sending coming soon)`}
+          placeholder={
+            connected
+              ? `Message #${room.name} (Enter to send, Shift+Enter for new line)`
+              : 'Connecting to chat server...'
+          }
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
           maxLength={1000}
-          disabled
+          disabled={!connected}
         />
         <button
           type="submit"
           className="btn-primary message-send-btn"
-          disabled
-          title="Real-time sending will be added with Socket.IO"
+          disabled={!connected || !draft.trim()}
         >
           Send
         </button>
