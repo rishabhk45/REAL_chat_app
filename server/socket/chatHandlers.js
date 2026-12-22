@@ -204,6 +204,68 @@ export const registerChatHandlers = (io, socket) => {
     }
   });
 
+  socket.on('toggleReaction', async (payload, ack) => {
+    try {
+      const { messageId, emoji } = payload ?? {};
+
+      if (!messageId || !mongoose.Types.ObjectId.isValid(messageId)) {
+        const message = 'Invalid message ID';
+        socket.emit('messageError', { message });
+        return ack?.({ ok: false, error: message });
+      }
+
+      const trimmedEmoji = typeof emoji === 'string' ? emoji.trim() : '';
+      if (!trimmedEmoji || trimmedEmoji.length > 16) {
+        const message = 'Invalid emoji reaction';
+        socket.emit('messageError', { message });
+        return ack?.({ ok: false, error: message });
+      }
+
+      const msg = await Message.findById(messageId);
+      if (!msg) {
+        const message = 'Message not found';
+        socket.emit('messageError', { message });
+        return ack?.({ ok: false, error: message });
+      }
+
+      const roomId = msg.room.toString();
+      const room = await Room.findById(roomId).select('members');
+      const isMember = room?.members.some(
+        (memberId) => memberId.toString() === userId
+      );
+      if (!isMember) {
+        const message = 'You must be a member of this room to react';
+        socket.emit('messageError', { message });
+        return ack?.({ ok: false, error: message });
+      }
+
+      const existingIndex = msg.reactions.findIndex(
+        (r) => r.emoji === trimmedEmoji && r.userId.toString() === userId
+      );
+
+      if (existingIndex >= 0) {
+        msg.reactions.splice(existingIndex, 1);
+      } else {
+        msg.reactions.push({ emoji: trimmedEmoji, userId: user._id });
+      }
+
+      await msg.save();
+
+      io.to(roomId).emit('reactionUpdated', {
+        roomId,
+        messageId,
+        reactions: msg.reactions,
+      });
+
+      ack?.({ ok: true, reactions: msg.reactions });
+    } catch (error) {
+      console.error('toggleReaction error:', error.message);
+      const message = 'Failed to update reaction';
+      socket.emit('messageError', { message });
+      ack?.({ ok: false, error: message });
+    }
+  });
+
   socket.on('disconnect', () => {
     const roomsForSocket = socketRooms.get(socket.id);
     if (!roomsForSocket) return;

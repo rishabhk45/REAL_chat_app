@@ -18,6 +18,24 @@ const messageSchema = new mongoose.Schema(
       trim: true,
       maxlength: [1000, 'Message cannot exceed 1000 characters'],
     },
+    reactions: {
+      type: [
+        {
+          _id: false,
+          emoji: {
+            type: String,
+            required: true,
+            trim: true,
+          },
+          userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true,
+          },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

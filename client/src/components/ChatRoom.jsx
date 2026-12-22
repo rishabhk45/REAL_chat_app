@@ -8,6 +8,30 @@ const NEAR_BOTTOM_THRESHOLD_PX = 100;
 const TYPING_TIMEOUT_MS = 2000;
 const TYPING_DEBOUNCE_MS = 800;
 const PAGE_LIMIT = 20;
+const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '🔥'];
+
+const groupReactions = (reactions, currentUserId) => {
+  const map = new Map();
+  if (!Array.isArray(reactions)) return [];
+
+  for (const reaction of reactions) {
+    if (!reaction?.emoji) continue;
+    const reactorId =
+      typeof reaction.userId === 'string'
+        ? reaction.userId
+        : reaction.userId?._id;
+    if (!map.has(reaction.emoji)) {
+      map.set(reaction.emoji, { emoji: reaction.emoji, count: 0, reactedByMe: false });
+    }
+    const entry = map.get(reaction.emoji);
+    entry.count += 1;
+    if (reactorId && reactorId === currentUserId) {
+      entry.reactedByMe = true;
+    }
+  }
+
+  return Array.from(map.values());
+};
 
 const getSenderId = (message) =>
   typeof message?.sender === 'string' ? message.sender : message?.sender?._id;
@@ -50,6 +74,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+  const [openPickerId, setOpenPickerId] = useState(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
 
@@ -191,7 +216,20 @@ function ChatRoom({ room, onOnlineUsersChange }) {
 
     const handleMessageDeleted = (payload) => {
       if (payload?.roomId !== room._id || !payload?.messageId) return;
+      skipNextAutoScrollRef.current = true;
       setMessages((prev) => prev.filter((msg) => msg._id !== payload.messageId));
+    };
+
+    const handleReactionUpdated = (payload) => {
+      if (payload?.roomId !== room._id || !payload?.messageId) return;
+      skipNextAutoScrollRef.current = true;
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === payload.messageId
+            ? { ...msg, reactions: payload.reactions || [] }
+            : msg
+        )
+      );
     };
 
     const handleSocketError = (payload) => {
@@ -204,6 +242,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     socket.on('onlineUsers', handleOnlineUsers);
     socket.on('userTyping', handleUserTyping);
     socket.on('messageDeleted', handleMessageDeleted);
+    socket.on('reactionUpdated', handleReactionUpdated);
     socket.on('roomError', handleSocketError);
     socket.on('messageError', handleSocketError);
     socket.on('connect', joinCurrentRoom);
@@ -218,6 +257,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       socket.emit('leaveRoom', room._id);
       onOnlineUsersChange?.([]);
       setTypingUsers({});
+      setOpenPickerId(null);
       for (const timer of activeTimers.values()) {
         clearTimeout(timer);
       }
@@ -230,6 +270,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       socket.off('onlineUsers', handleOnlineUsers);
       socket.off('userTyping', handleUserTyping);
       socket.off('messageDeleted', handleMessageDeleted);
+      socket.off('reactionUpdated', handleReactionUpdated);
       socket.off('roomError', handleSocketError);
       socket.off('messageError', handleSocketError);
       socket.off('connect', joinCurrentRoom);
@@ -332,6 +373,17 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     typingText = `${typingNames.length} people are typing...`;
   }
 
+  const handleToggleReaction = (messageId, emoji) => {
+    if (!socket || !connected) return;
+    setError('');
+    setOpenPickerId(null);
+    socket.emit('toggleReaction', { messageId, emoji }, (ack) => {
+      if (ack && !ack.ok && ack.error) {
+        setError(ack.error);
+      }
+    });
+  };
+
   const handleDeleteMessage = async (messageId) => {
     const confirmed = window.confirm('Delete this message? This cannot be undone.');
     if (!confirmed) return;
@@ -431,6 +483,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
                   isSameDay(prevTime, currTime) &&
                   currTime - prevTime <= GROUP_WINDOW_MS
               );
+              const groupedReactions = groupReactions(message.reactions, user?._id);
 
               return (
                 <div
@@ -439,38 +492,84 @@ function ChatRoom({ room, onOnlineUsersChange }) {
                     isGrouped ? 'grouped' : ''
                   }`}
                 >
-                  <div
-                    className={`message-bubble ${isOwn ? 'own' : ''} ${
-                      isGrouped ? 'grouped' : ''
-                    }`}
-                  >
-                    {!isGrouped && (
-                      <div className="message-meta">
-                        <span className="message-sender">
-                          {isOwn ? 'You' : senderName}
-                        </span>
-                        <span className="message-time">
-                          {formatTimestamp(message.createdAt)}
-                        </span>
-                      </div>
-                    )}
-                    <p className="message-content">{message.content}</p>
-                    <div className="message-footer">
-                      {isGrouped && (
-                        <span className="message-time-compact">
-                          {formatTimestamp(message.createdAt)}
-                        </span>
+                  <div className={`message-stack ${isOwn ? 'own' : ''}`}>
+                    <div
+                      className={`message-bubble ${isOwn ? 'own' : ''} ${
+                        isGrouped ? 'grouped' : ''
+                      }`}
+                    >
+                      {!isGrouped && (
+                        <div className="message-meta">
+                          <span className="message-sender">
+                            {isOwn ? 'You' : senderName}
+                          </span>
+                          <span className="message-time">
+                            {formatTimestamp(message.createdAt)}
+                          </span>
+                        </div>
                       )}
-                      {isOwn && (
+                      <p className="message-content">{message.content}</p>
+                      <div className="message-footer">
+                        {isGrouped && (
+                          <span className="message-time-compact">
+                            {formatTimestamp(message.createdAt)}
+                          </span>
+                        )}
+                        {isOwn && (
+                          <button
+                            type="button"
+                            className="message-delete-btn"
+                            onClick={() => handleDeleteMessage(message._id)}
+                            disabled={deletingId === message._id}
+                            aria-label="Delete message"
+                          >
+                            {deletingId === message._id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`message-reactions ${isOwn ? 'own' : ''}`}>
+                      {groupedReactions.map((r) => (
                         <button
+                          key={r.emoji}
                           type="button"
-                          className="message-delete-btn"
-                          onClick={() => handleDeleteMessage(message._id)}
-                          disabled={deletingId === message._id}
-                          aria-label="Delete message"
+                          className={`reaction-pill ${r.reactedByMe ? 'active' : ''}`}
+                          onClick={() => handleToggleReaction(message._id, r.emoji)}
+                          disabled={!connected}
                         >
-                          {deletingId === message._id ? 'Deleting...' : 'Delete'}
+                          <span>{r.emoji}</span>
+                          <span>{r.count}</span>
                         </button>
+                      ))}
+
+                      <button
+                        type="button"
+                        className="reaction-add-btn"
+                        aria-label="Add reaction"
+                        onClick={() =>
+                          setOpenPickerId((prevId) =>
+                            prevId === message._id ? null : message._id
+                          )
+                        }
+                        disabled={!connected}
+                      >
+                        +
+                      </button>
+
+                      {openPickerId === message._id && (
+                        <div className="reaction-picker" role="menu">
+                          {REACTION_EMOJIS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className="reaction-picker-btn"
+                              onClick={() => handleToggleReaction(message._id, emoji)}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </div>

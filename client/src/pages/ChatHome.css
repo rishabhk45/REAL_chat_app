@@ -325,8 +325,20 @@
   margin-top: -0.45rem;
 }
 
-.message-bubble {
+.message-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   max-width: 72%;
+  gap: 0.25rem;
+}
+
+.message-stack.own {
+  align-items: flex-end;
+}
+
+.message-bubble {
+  max-width: 100%;
   padding: 0.6rem 0.9rem;
   border-radius: 14px 14px 14px 4px;
   background-color: var(--surface);
@@ -399,6 +411,73 @@
 .message-delete-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.message-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.message-reactions.own {
+  justify-content: flex-end;
+}
+
+.reaction-pill,
+.reaction-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.74rem;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background-color: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.reaction-pill.active {
+  border-color: var(--primary);
+  background-color: #eff6ff;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.reaction-add-btn {
+  padding: 0.1rem 0.42rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.reaction-add-btn:hover:not(:disabled),
+.reaction-pill:hover:not(:disabled) {
+  background-color: #f3f4f6;
+}
+
+.reaction-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background-color: var(--surface);
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.1);
+}
+
+.reaction-picker-btn {
+  background: transparent;
+  border: none;
+  font-size: 0.92rem;
+  cursor: pointer;
+  padding: 0.15rem 0.25rem;
+  border-radius: 6px;
+}
+
+.reaction-picker-btn:hover {
+  background-color: #f3f4f6;
 }
 
 .jump-to-latest-btn {
