@@ -463,9 +463,27 @@ function ChatRoom({ room, onOnlineUsersChange }) {
             </div>
           )}
           {loading ? (
-            <p className="chat-status">Loading messages...</p>
+            <div className="skeleton-messages" aria-label="Loading messages">
+              {[false, true, false, false, true, false].map((isOwnSkel, idx) => (
+                <div
+                  key={idx}
+                  className={`message-row ${isOwnSkel ? 'own' : ''}`}
+                >
+                  <div
+                    className={`skeleton skeleton-message ${
+                      isOwnSkel ? 'own' : ''
+                    }`}
+                  />
+                </div>
+              ))}
+            </div>
           ) : messages.length === 0 ? (
-            <p className="chat-status">No messages yet. Start the conversation!</p>
+            <div className="empty-state chat-empty-state">
+              <p className="empty-state-title">No messages yet. Say hello!</p>
+              <p className="empty-state-subtitle">
+                Send the first message in #{room.name}.
+              </p>
+            </div>
           ) : (
             messages.map((message, index) => {
               const senderId = getSenderId(message);

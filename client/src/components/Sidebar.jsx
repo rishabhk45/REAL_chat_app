@@ -169,11 +169,26 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
 
       <div className="room-list">
         {loading ? (
-          <p className="sidebar-muted">Loading rooms...</p>
+          <div className="skeleton-list" aria-label="Loading rooms">
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className="skeleton skeleton-room" />
+            ))}
+          </div>
         ) : rooms.length === 0 ? (
-          <p className="sidebar-muted">No rooms yet.</p>
+          <div className="empty-state">
+            <p className="empty-state-title">You have not joined any rooms.</p>
+            <p className="empty-state-subtitle">
+              Create your first room above to start chatting.
+            </p>
+          </div>
         ) : (
-          rooms.map((room) => {
+          <>
+            {!rooms.some((room) => isMember(room)) && (
+              <p className="empty-state-hint">
+                You have not joined any rooms. Click Join on a room below.
+              </p>
+            )}
+            {rooms.map((room) => {
             const active = activeRoom?._id === room._id;
             const joined = isMember(room);
             const unread = unreadCounts[room._id] || 0;
@@ -220,7 +235,8 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
                 )}
               </div>
             );
-          })
+          })}
+          </>
         )}
       </div>
     </aside>
