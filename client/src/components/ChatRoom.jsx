@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
 
 const formatTime = (isoString) => {
   if (!isoString) return '';
@@ -12,6 +13,7 @@ const formatTime = (isoString) => {
 
 function ChatRoom({ room }) {
   const { user } = useAuth();
+  const { socket } = useSocket();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,10 +26,16 @@ function ChatRoom({ room }) {
     const loadMessages = async () => {
       setLoading(true);
       setError('');
+      setMessages([]);
       try {
         const { data } = await api.get(`/rooms/${room._id}/messages`);
         if (!cancelled) {
-          setMessages(data.messages || []);
+          const history = data.messages || [];
+          setMessages((prev) => {
+            const seen = new Set(history.map((m) => m._id));
+            const extra = prev.filter((m) => !seen.has(m._id));
+            return [...history, ...extra];
+          });
         }
       } catch (err) {
         if (!cancelled) {
@@ -47,6 +55,54 @@ function ChatRoom({ room }) {
       cancelled = true;
     };
   }, [room._id]);
+
+  useEffect(() => {
+    if (!socket || !room._id) return;
+
+    const joinCurrentRoom = () => {
+      socket.emit('joinRoom', room._id, (ack) => {
+        if (ack && !ack.ok && ack.error) {
+          setError(ack.error);
+        }
+      });
+    };
+
+    const handleNewMessage = (incoming) => {
+      const incomingRoomId =
+        typeof incoming?.room === 'string' ? incoming.room : incoming?.room?._id;
+      if (incomingRoomId !== room._id) return;
+
+      setMessages((prev) => {
+        if (prev.some((msg) => msg._id === incoming._id)) {
+          return prev;
+        }
+        return [...prev, incoming];
+      });
+    };
+
+    const handleSocketError = (payload) => {
+      if (payload?.message) {
+        setError(payload.message);
+      }
+    };
+
+    socket.on('newMessage', handleNewMessage);
+    socket.on('roomError', handleSocketError);
+    socket.on('messageError', handleSocketError);
+    socket.on('connect', joinCurrentRoom);
+
+    if (socket.connected) {
+      joinCurrentRoom();
+    }
+
+    return () => {
+      socket.emit('leaveRoom', room._id);
+      socket.off('newMessage', handleNewMessage);
+      socket.off('roomError', handleSocketError);
+      socket.off('messageError', handleSocketError);
+      socket.off('connect', joinCurrentRoom);
+    };
+  }, [socket, room._id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
