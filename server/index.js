@@ -1,4 +1,7 @@
 import { createServer } from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
@@ -66,6 +69,24 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/messages', messageRoutes);
+
+// Optional: serve the built React frontend from the same Node process
+// when SERVE_CLIENT=true and client/dist exists. By default, frontend (Vercel)
+// and backend (Render) deploy separately.
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDistPath = path.resolve(__dirname, '../client/dist');
+
+if (
+  process.env.NODE_ENV === 'production' &&
+  process.env.SERVE_CLIENT === 'true' &&
+  fs.existsSync(path.join(clientDistPath, 'index.html'))
+) {
+  app.use(express.static(clientDistPath));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(clientDistPath, 'index.html'));
+  });
+}
 
 app.use(notFound);
 app.use(errorHandler);
