@@ -3,12 +3,38 @@ import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 
-const formatTime = (isoString) => {
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
+const NEAR_BOTTOM_THRESHOLD_PX = 100;
+
+const getSenderId = (message) =>
+  typeof message?.sender === 'string' ? message.sender : message?.sender?._id;
+
+const getSenderName = (message) =>
+  typeof message?.sender === 'object'
+    ? message.sender?.username || 'Unknown'
+    : 'Unknown';
+
+const isSameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+const formatTimestamp = (isoString) => {
   if (!isoString) return '';
-  return new Date(isoString).toLocaleTimeString([], {
+  const date = new Date(isoString);
+  const now = new Date();
+  const time = date.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
+  if (isSameDay(date, now)) {
+    return time;
+  }
+  const day = date.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+  });
+  return `${day}, ${time}`;
 };
 
 function ChatRoom({ room }) {
@@ -18,10 +44,35 @@ function ChatRoom({ room }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
+  const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
+
+  const listRef = useRef(null);
   const bottomRef = useRef(null);
+  const isNearBottomRef = useRef(true);
+  const forceScrollRef = useRef(true);
+
+  const scrollToBottom = (behavior = 'smooth') => {
+    bottomRef.current?.scrollIntoView({ behavior });
+    setHasUnreadBelow(false);
+    isNearBottomRef.current = true;
+  };
+
+  const handleScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < NEAR_BOTTOM_THRESHOLD_PX;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setHasUnreadBelow(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
+    forceScrollRef.current = true;
+    isNearBottomRef.current = true;
+    setHasUnreadBelow(false);
 
     const loadMessages = async () => {
       setLoading(true);
@@ -72,12 +123,20 @@ function ChatRoom({ room }) {
         typeof incoming?.room === 'string' ? incoming.room : incoming?.room?._id;
       if (incomingRoomId !== room._id) return;
 
+      const isFromSelf = getSenderId(incoming) === user?._id;
+
       setMessages((prev) => {
         if (prev.some((msg) => msg._id === incoming._id)) {
           return prev;
         }
         return [...prev, incoming];
       });
+
+      if (isFromSelf || isNearBottomRef.current) {
+        forceScrollRef.current = true;
+      } else {
+        setHasUnreadBelow(true);
+      }
     };
 
     const handleSocketError = (payload) => {
@@ -102,11 +161,18 @@ function ChatRoom({ room }) {
       socket.off('messageError', handleSocketError);
       socket.off('connect', joinCurrentRoom);
     };
-  }, [socket, room._id]);
+  }, [socket, room._id, user?._id]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (loading || messages.length === 0) return;
+
+    if (forceScrollRef.current) {
+      scrollToBottom('auto');
+      forceScrollRef.current = false;
+    } else if (isNearBottomRef.current) {
+      scrollToBottom('smooth');
+    }
+  }, [messages, loading]);
 
   const sendCurrentMessage = () => {
     const trimmed = draft.trim();
@@ -156,44 +222,75 @@ function ChatRoom({ room }) {
         </div>
       )}
 
-      <div className="message-list">
-        {loading ? (
-          <p className="chat-status">Loading messages...</p>
-        ) : messages.length === 0 ? (
-          <p className="chat-status">No messages yet. Start the conversation!</p>
-        ) : (
-          messages.map((message) => {
-            const senderId =
-              typeof message.sender === 'string'
-                ? message.sender
-                : message.sender?._id;
-            const senderName =
-              typeof message.sender === 'object'
-                ? message.sender?.username || 'Unknown'
-                : 'Unknown';
-            const isOwn = senderId === user?._id;
+      <div className="message-list-wrapper">
+        <div className="message-list" ref={listRef} onScroll={handleScroll}>
+          {loading ? (
+            <p className="chat-status">Loading messages...</p>
+          ) : messages.length === 0 ? (
+            <p className="chat-status">No messages yet. Start the conversation!</p>
+          ) : (
+            messages.map((message, index) => {
+              const senderId = getSenderId(message);
+              const senderName = getSenderName(message);
+              const isOwn = senderId === user?._id;
+              const prev = index > 0 ? messages[index - 1] : null;
+              const prevTime = prev?.createdAt ? new Date(prev.createdAt) : null;
+              const currTime = message.createdAt ? new Date(message.createdAt) : null;
 
-            return (
-              <div
-                key={message._id}
-                className={`message-row ${isOwn ? 'own' : ''}`}
-              >
-                <div className={`message-bubble ${isOwn ? 'own' : ''}`}>
-                  <div className="message-meta">
-                    <span className="message-sender">
-                      {isOwn ? 'You' : senderName}
-                    </span>
-                    <span className="message-time">
-                      {formatTime(message.createdAt)}
-                    </span>
+              const isGrouped = Boolean(
+                prev &&
+                  getSenderId(prev) === senderId &&
+                  prevTime &&
+                  currTime &&
+                  isSameDay(prevTime, currTime) &&
+                  currTime - prevTime <= GROUP_WINDOW_MS
+              );
+
+              return (
+                <div
+                  key={message._id}
+                  className={`message-row ${isOwn ? 'own' : ''} ${
+                    isGrouped ? 'grouped' : ''
+                  }`}
+                >
+                  <div
+                    className={`message-bubble ${isOwn ? 'own' : ''} ${
+                      isGrouped ? 'grouped' : ''
+                    }`}
+                  >
+                    {!isGrouped && (
+                      <div className="message-meta">
+                        <span className="message-sender">
+                          {isOwn ? 'You' : senderName}
+                        </span>
+                        <span className="message-time">
+                          {formatTimestamp(message.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <p className="message-content">{message.content}</p>
+                    {isGrouped && (
+                      <span className="message-time-compact">
+                        {formatTimestamp(message.createdAt)}
+                      </span>
+                    )}
                   </div>
-                  <p className="message-content">{message.content}</p>
                 </div>
-              </div>
-            );
-          })
+              );
+            })
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {hasUnreadBelow && (
+          <button
+            type="button"
+            className="jump-to-latest-btn"
+            onClick={() => scrollToBottom('smooth')}
+          >
+            New messages ↓
+          </button>
         )}
-        <div ref={bottomRef} />
       </div>
 
       <form className="message-input-form" onSubmit={handleSubmit}>
