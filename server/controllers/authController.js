@@ -108,3 +108,7 @@ export const login = async (req, res) => {
     return res.status(500).json({ message: 'Server error during login' });
   }
 };
+
+export const getMe = async (req, res) => {
+  return res.status(200).json({ user: req.user });
+};
