@@ -382,6 +382,14 @@
   margin: 0.5rem 1.25rem 0;
 }
 
+.typing-indicator {
+  min-height: 1.4rem;
+  padding: 0.2rem 1.25rem;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
 .message-input-form {
   display: flex;
   align-items: flex-end;

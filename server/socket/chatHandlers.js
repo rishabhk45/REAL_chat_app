@@ -123,6 +123,18 @@ export const registerChatHandlers = (io, socket) => {
     }
   });
 
+  socket.on('typing', (roomId) => {
+    if (!roomId || typeof roomId !== 'string') return;
+    if (!socket.rooms.has(roomId)) return;
+    socket.to(roomId).emit('userTyping', {
+      roomId,
+      user: {
+        _id: userId,
+        username: user.username,
+      },
+    });
+  });
+
   socket.on('sendMessage', async (payload, ack) => {
     try {
       const { roomId, content } = payload ?? {};

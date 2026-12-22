@@ -5,6 +5,8 @@ import { useSocket } from '../context/SocketContext.jsx';
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_THRESHOLD_PX = 100;
+const TYPING_TIMEOUT_MS = 2000;
+const TYPING_DEBOUNCE_MS = 800;
 
 const getSenderId = (message) =>
   typeof message?.sender === 'string' ? message.sender : message?.sender?._id;
@@ -45,11 +47,15 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
+  const [typingUsers, setTypingUsers] = useState({});
 
   const listRef = useRef(null);
   const bottomRef = useRef(null);
   const isNearBottomRef = useRef(true);
   const forceScrollRef = useRef(true);
+  const typingTimersRef = useRef(new Map());
+  const typingEmitTimerRef = useRef(null);
+  const lastTypingEmitRef = useRef(0);
 
   const scrollToBottom = (behavior = 'smooth') => {
     bottomRef.current?.scrollIntoView({ behavior });
@@ -145,6 +151,33 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       }
     };
 
+    const handleUserTyping = (payload) => {
+      if (payload?.roomId !== room._id || !payload?.user?._id) return;
+      const typingId = payload.user._id;
+      if (typingId === user?._id) return;
+
+      setTypingUsers((prev) => ({
+        ...prev,
+        [typingId]: payload.user.username || 'Someone',
+      }));
+
+      if (typingTimersRef.current.has(typingId)) {
+        clearTimeout(typingTimersRef.current.get(typingId));
+      }
+
+      const timer = setTimeout(() => {
+        typingTimersRef.current.delete(typingId);
+        setTypingUsers((prev) => {
+          if (!(typingId in prev)) return prev;
+          const next = { ...prev };
+          delete next[typingId];
+          return next;
+        });
+      }, TYPING_TIMEOUT_MS);
+
+      typingTimersRef.current.set(typingId, timer);
+    };
+
     const handleSocketError = (payload) => {
       if (payload?.message) {
         setError(payload.message);
@@ -153,6 +186,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
 
     socket.on('newMessage', handleNewMessage);
     socket.on('onlineUsers', handleOnlineUsers);
+    socket.on('userTyping', handleUserTyping);
     socket.on('roomError', handleSocketError);
     socket.on('messageError', handleSocketError);
     socket.on('connect', joinCurrentRoom);
@@ -161,11 +195,23 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       joinCurrentRoom();
     }
 
+    const activeTimers = typingTimersRef.current;
+
     return () => {
       socket.emit('leaveRoom', room._id);
       onOnlineUsersChange?.([]);
+      setTypingUsers({});
+      for (const timer of activeTimers.values()) {
+        clearTimeout(timer);
+      }
+      activeTimers.clear();
+      if (typingEmitTimerRef.current) {
+        clearTimeout(typingEmitTimerRef.current);
+        typingEmitTimerRef.current = null;
+      }
       socket.off('newMessage', handleNewMessage);
       socket.off('onlineUsers', handleOnlineUsers);
+      socket.off('userTyping', handleUserTyping);
       socket.off('roomError', handleSocketError);
       socket.off('messageError', handleSocketError);
       socket.off('connect', joinCurrentRoom);
@@ -182,6 +228,43 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       scrollToBottom('smooth');
     }
   }, [messages, loading]);
+
+  const emitTyping = () => {
+    if (!socket || !connected || !room._id) return;
+    const now = Date.now();
+    const elapsed = now - lastTypingEmitRef.current;
+
+    if (elapsed >= TYPING_DEBOUNCE_MS) {
+      lastTypingEmitRef.current = now;
+      socket.emit('typing', room._id);
+      return;
+    }
+
+    if (typingEmitTimerRef.current) return;
+    typingEmitTimerRef.current = setTimeout(() => {
+      typingEmitTimerRef.current = null;
+      lastTypingEmitRef.current = Date.now();
+      socket.emit('typing', room._id);
+    }, TYPING_DEBOUNCE_MS - elapsed);
+  };
+
+  const handleDraftChange = (e) => {
+    const value = e.target.value;
+    setDraft(value);
+    if (value.trim()) {
+      emitTyping();
+    }
+  };
+
+  const typingNames = Object.values(typingUsers);
+  let typingText = '';
+  if (typingNames.length === 1) {
+    typingText = `${typingNames[0]} is typing...`;
+  } else if (typingNames.length === 2) {
+    typingText = `${typingNames[0]} and ${typingNames[1]} are typing...`;
+  } else if (typingNames.length > 2) {
+    typingText = `${typingNames.length} people are typing...`;
+  }
 
   const sendCurrentMessage = () => {
     const trimmed = draft.trim();
@@ -302,6 +385,10 @@ function ChatRoom({ room, onOnlineUsersChange }) {
         )}
       </div>
 
+      <div className="typing-indicator" aria-live="polite">
+        {typingText}
+      </div>
+
       <form className="message-input-form" onSubmit={handleSubmit}>
         <textarea
           rows={1}
@@ -312,7 +399,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
               : 'Connecting to chat server...'
           }
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={handleDraftChange}
           onKeyDown={handleKeyDown}
           maxLength={1000}
           disabled={!connected}
