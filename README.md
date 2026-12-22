@@ -2,9 +2,9 @@
 
 A full-stack real-time chat application built with the MERN stack and Socket.IO, supporting authenticated chat rooms, live presence tracking, typing indicators, cursor-based message pagination, emoji reactions, message deletion, and user profiles with avatars.
 
-- **Live Demo:** https://your-app.vercel.app *(replace with your Vercel deployment URL)*
-- **Backend API URL:** https://your-backend.onrender.com/api *(replace with your Render deployment URL)*
-- **Health Check:** https://your-backend.onrender.com/api/health
+- **Live Demo:** https://real-chat-app-plum.vercel.app
+- **Backend API URL:** https://real-chat-app-oagb.onrender.com/api
+- **Health Check:** https://real-chat-app-oagb.onrender.com/api/health
 - **Deployment Guide:** See [DEPLOYMENT.md](./DEPLOYMENT.md)
 
 ---
