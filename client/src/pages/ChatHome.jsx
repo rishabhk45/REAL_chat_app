@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import ChatRoom from '../components/ChatRoom.jsx';
 import Sidebar from '../components/Sidebar.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
 import './ChatHome.css';
 
 function ChatHome() {
   const [activeRoom, setActiveRoom] = useState(null);
+  const { connectionError } = useSocket();
 
   return (
     <div className="chat-layout">
       <Sidebar activeRoom={activeRoom} onSelectRoom={setActiveRoom} />
       <main className="chat-main">
+        {connectionError && (
+          <div className="socket-error-banner" role="alert">
+            Real-time connection error: {connectionError}
+          </div>
+        )}
         {activeRoom ? (
           <ChatRoom room={activeRoom} />
         ) : (

@@ -209,6 +209,14 @@
   background-color: var(--bg);
 }
 
+.socket-error-banner {
+  padding: 0.55rem 1.25rem;
+  font-size: 0.85rem;
+  background-color: var(--danger-bg);
+  border-bottom: 1px solid var(--danger-border);
+  color: var(--danger-text);
+}
+
 .chat-placeholder {
   flex: 1;
   display: flex;
