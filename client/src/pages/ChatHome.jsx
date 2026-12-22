@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ChatRoom from '../components/ChatRoom.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import './ChatHome.css';
 
@@ -10,10 +11,7 @@ function ChatHome() {
       <Sidebar activeRoom={activeRoom} onSelectRoom={setActiveRoom} />
       <main className="chat-main">
         {activeRoom ? (
-          <div className="chat-placeholder">
-            <h2># {activeRoom.name}</h2>
-            <p>{activeRoom.description || 'Room selected.'}</p>
-          </div>
+          <ChatRoom room={activeRoom} />
         ) : (
           <div className="chat-placeholder">
             <h2>Select a room</h2>
