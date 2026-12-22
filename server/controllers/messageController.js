@@ -2,13 +2,22 @@ import mongoose from 'mongoose';
 import Message from '../models/Message.js';
 import Room from '../models/Room.js';
 
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
 export const getRoomMessages = async (req, res) => {
   try {
     const { id } = req.params;
+    const { before, limit: rawLimit } = req.query;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ message: 'Invalid room ID' });
     }
+
+    const parsedLimit = Number.parseInt(rawLimit, 10);
+    const limit = Number.isNaN(parsedLimit)
+      ? DEFAULT_LIMIT
+      : Math.min(Math.max(parsedLimit, 1), MAX_LIMIT);
 
     const room = await Room.findById(id);
     if (!room) {
@@ -24,12 +33,40 @@ export const getRoomMessages = async (req, res) => {
         .json({ message: 'You must join this room to view its messages' });
     }
 
-    const messages = await Message.find({ room: id })
-      .sort({ createdAt: -1 })
-      .limit(50)
+    const filter = { room: id };
+
+    if (before) {
+      if (!mongoose.Types.ObjectId.isValid(before)) {
+        return res.status(400).json({ message: 'Invalid cursor message ID' });
+      }
+
+      const cursorMessage = await Message.findOne({ _id: before, room: id }).select(
+        '_id createdAt'
+      );
+      if (cursorMessage) {
+        filter.$or = [
+          { createdAt: { $lt: cursorMessage.createdAt } },
+          {
+            createdAt: cursorMessage.createdAt,
+            _id: { $lt: cursorMessage._id },
+          },
+        ];
+      } else {
+        filter._id = { $lt: new mongoose.Types.ObjectId(before) };
+      }
+    }
+
+    const fetched = await Message.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
       .populate('sender', 'username');
 
-    return res.status(200).json({ messages: messages.reverse() });
+    const hasMore = fetched.length > limit;
+    const page = hasMore ? fetched.slice(0, limit) : fetched;
+    const messages = page.reverse();
+    const nextCursor = messages.length > 0 ? messages[0]._id : null;
+
+    return res.status(200).json({ messages, hasMore, nextCursor });
   } catch (error) {
     console.error('Get room messages error:', error.message);
     return res.status(500).json({ message: 'Server error while fetching messages' });

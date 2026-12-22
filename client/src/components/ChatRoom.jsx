@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
@@ -7,6 +7,7 @@ const GROUP_WINDOW_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_THRESHOLD_PX = 100;
 const TYPING_TIMEOUT_MS = 2000;
 const TYPING_DEBOUNCE_MS = 800;
+const PAGE_LIMIT = 20;
 
 const getSenderId = (message) =>
   typeof message?.sender === 'string' ? message.sender : message?.sender?._id;
@@ -44,6 +45,8 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const { socket, connected } = useSocket();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
@@ -53,6 +56,8 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const bottomRef = useRef(null);
   const isNearBottomRef = useRef(true);
   const forceScrollRef = useRef(true);
+  const scrollRestoreRef = useRef(null);
+  const skipNextAutoScrollRef = useRef(false);
   const typingTimersRef = useRef(new Map());
   const typingEmitTimerRef = useRef(null);
   const lastTypingEmitRef = useRef(0);
@@ -78,16 +83,21 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     let cancelled = false;
     forceScrollRef.current = true;
     isNearBottomRef.current = true;
+    scrollRestoreRef.current = null;
     setHasUnreadBelow(false);
+    setHasMore(false);
 
     const loadMessages = async () => {
       setLoading(true);
       setError('');
       setMessages([]);
       try {
-        const { data } = await api.get(`/rooms/${room._id}/messages`);
+        const { data } = await api.get(
+          `/rooms/${room._id}/messages?limit=${PAGE_LIMIT}`
+        );
         if (!cancelled) {
           const history = data.messages || [];
+          setHasMore(Boolean(data.hasMore));
           setMessages((prev) => {
             const seen = new Set(history.map((m) => m._id));
             const extra = prev.filter((m) => !seen.has(m._id));
@@ -218,8 +228,23 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     };
   }, [socket, room._id, user?._id, onOnlineUsersChange]);
 
+  useLayoutEffect(() => {
+    const restore = scrollRestoreRef.current;
+    const el = listRef.current;
+    if (!restore || !el) return;
+    const heightDelta = el.scrollHeight - restore.scrollHeight;
+    el.scrollTop = restore.scrollTop + heightDelta;
+    scrollRestoreRef.current = null;
+    skipNextAutoScrollRef.current = true;
+  }, [messages]);
+
   useEffect(() => {
     if (loading || messages.length === 0) return;
+
+    if (skipNextAutoScrollRef.current) {
+      skipNextAutoScrollRef.current = false;
+      return;
+    }
 
     if (forceScrollRef.current) {
       scrollToBottom('auto');
@@ -228,6 +253,39 @@ function ChatRoom({ room, onOnlineUsersChange }) {
       scrollToBottom('smooth');
     }
   }, [messages, loading]);
+
+  const handleLoadOlder = async () => {
+    if (loadingOlder || !hasMore || messages.length === 0) return;
+
+    const el = listRef.current;
+    const oldestId = messages[0]._id;
+    const snapshot = el
+      ? { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop }
+      : null;
+
+    setLoadingOlder(true);
+    setError('');
+
+    try {
+      const { data } = await api.get(
+        `/rooms/${room._id}/messages?before=${oldestId}&limit=${PAGE_LIMIT}`
+      );
+      const older = data.messages || [];
+      setHasMore(Boolean(data.hasMore));
+      if (older.length > 0) {
+        scrollRestoreRef.current = snapshot;
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m._id));
+          const uniqueOlder = older.filter((m) => !seen.has(m._id));
+          return [...uniqueOlder, ...prev];
+        });
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load older messages.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const emitTyping = () => {
     if (!socket || !connected || !room._id) return;
@@ -316,6 +374,18 @@ function ChatRoom({ room, onOnlineUsersChange }) {
 
       <div className="message-list-wrapper">
         <div className="message-list" ref={listRef} onScroll={handleScroll}>
+          {hasMore && !loading && (
+            <div className="load-older-wrapper">
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={handleLoadOlder}
+                disabled={loadingOlder}
+              >
+                {loadingOlder ? 'Loading...' : 'Load older messages'}
+              </button>
+            </div>
+          )}
           {loading ? (
             <p className="chat-status">Loading messages...</p>
           ) : messages.length === 0 ? (

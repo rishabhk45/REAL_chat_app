@@ -285,6 +285,12 @@
   gap: 0.7rem;
 }
 
+.load-older-wrapper {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 0.4rem;
+}
+
 .chat-status {
   margin: auto;
   color: var(--muted);
