@@ -478,6 +478,55 @@
   margin-top: 0.2rem;
 }
 
+.message-edited-tag {
+  font-size: 0.72rem;
+  opacity: 0.75;
+  font-style: italic;
+}
+
+.edit-message-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 220px;
+}
+
+.edit-message-input {
+  width: 100%;
+  resize: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.edit-message-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.message-action-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.15rem 0.5rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.message-action-btn.save {
+  background-color: #ffffff;
+  color: var(--primary);
+  border-color: #ffffff;
+  font-weight: 600;
+}
+
 .message-delete-btn {
   background: transparent;
   border: none;

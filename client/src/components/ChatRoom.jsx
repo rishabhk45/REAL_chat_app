@@ -76,6 +76,9 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+  const [editingMessageId, setEditingMessageId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeleteMessageId, setConfirmDeleteMessageId] = useState(null);
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false);
   const [roomActionLoading, setRoomActionLoading] = useState(false);
@@ -225,6 +228,16 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
       setMessages((prev) => prev.filter((msg) => msg._id !== payload.messageId));
     };
 
+    const handleMessageUpdated = (payload) => {
+      if (payload?.roomId !== room._id || !payload?.message?._id) return;
+      skipNextAutoScrollRef.current = true;
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === payload.message._id ? payload.message : msg
+        )
+      );
+    };
+
     const handleReactionUpdated = (payload) => {
       if (payload?.roomId !== room._id || !payload?.messageId) return;
       skipNextAutoScrollRef.current = true;
@@ -247,6 +260,7 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
     socket.on('onlineUsers', handleOnlineUsers);
     socket.on('userTyping', handleUserTyping);
     socket.on('messageDeleted', handleMessageDeleted);
+    socket.on('messageUpdated', handleMessageUpdated);
     socket.on('reactionUpdated', handleReactionUpdated);
     socket.on('roomError', handleSocketError);
     socket.on('messageError', handleSocketError);
@@ -275,6 +289,7 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
       socket.off('onlineUsers', handleOnlineUsers);
       socket.off('userTyping', handleUserTyping);
       socket.off('messageDeleted', handleMessageDeleted);
+      socket.off('messageUpdated', handleMessageUpdated);
       socket.off('reactionUpdated', handleReactionUpdated);
       socket.off('roomError', handleSocketError);
       socket.off('messageError', handleSocketError);
@@ -387,6 +402,41 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
         setError(ack.error);
       }
     });
+  };
+
+  const startEditingMessage = (message) => {
+    setEditingMessageId(message._id);
+    setEditDraft(message.content || '');
+  };
+
+  const cancelEditingMessage = () => {
+    setEditingMessageId(null);
+    setEditDraft('');
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    const trimmed = editDraft.trim();
+    if (!trimmed || !editingMessageId) return;
+
+    setSavingEdit(true);
+    try {
+      const { data } = await api.patch(`/messages/${editingMessageId}`, {
+        content: trimmed,
+      });
+      if (data?.message) {
+        skipNextAutoScrollRef.current = true;
+        setMessages((prev) =>
+          prev.map((msg) => (msg._id === data.message._id ? data.message : msg))
+        );
+      }
+      cancelEditingMessage();
+      toast.success('Message updated');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to edit message');
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleDeleteMessage = (messageId) => {
@@ -590,25 +640,72 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
                           </span>
                         </div>
                       )}
-                      <p className="message-content">{message.content}</p>
-                      <div className="message-footer">
-                        {isGrouped && (
-                          <span className="message-time-compact">
-                            {formatTimestamp(message.createdAt)}
-                          </span>
-                        )}
-                        {isOwn && (
-                          <button
-                            type="button"
-                            className="message-delete-btn"
-                            onClick={() => handleDeleteMessage(message._id)}
-                            disabled={deletingId === message._id}
-                            aria-label="Delete message"
-                          >
-                            {deletingId === message._id ? 'Deleting...' : 'Delete'}
-                          </button>
-                        )}
-                      </div>
+                      {editingMessageId === message._id ? (
+                        <form className="edit-message-form" onSubmit={handleSaveEdit}>
+                          <textarea
+                            rows={2}
+                            className="edit-message-input"
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            maxLength={1000}
+                            autoFocus
+                          />
+                          <div className="edit-message-actions">
+                            <button
+                              type="button"
+                              className="message-action-btn"
+                              onClick={cancelEditingMessage}
+                              disabled={savingEdit}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="message-action-btn save"
+                              disabled={savingEdit || !editDraft.trim()}
+                            >
+                              {savingEdit ? 'Saving...' : 'Save'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <p className="message-content">
+                            {message.content}
+                            {message.editedAt && (
+                              <span className="message-edited-tag"> (edited)</span>
+                            )}
+                          </p>
+                          <div className="message-footer">
+                            {isGrouped && (
+                              <span className="message-time-compact">
+                                {formatTimestamp(message.createdAt)}
+                              </span>
+                            )}
+                            {isOwn && (
+                              <button
+                                type="button"
+                                className="message-delete-btn"
+                                onClick={() => startEditingMessage(message)}
+                                aria-label="Edit message"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {isOwn && (
+                              <button
+                                type="button"
+                                className="message-delete-btn"
+                                onClick={() => handleDeleteMessage(message._id)}
+                                disabled={deletingId === message._id}
+                                aria-label="Delete message"
+                              >
+                                {deletingId === message._id ? 'Deleting...' : 'Delete'}
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className={`message-reactions ${isOwn ? 'own' : ''}`}>
