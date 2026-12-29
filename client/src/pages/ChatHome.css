@@ -371,6 +371,33 @@
   white-space: nowrap;
 }
 
+.chat-search-panel {
+  padding: 0.65rem 1.25rem;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chat-search-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-search-results {
+  margin-top: 0.6rem;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.chat-search-result-item {
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  background-color: var(--bg);
+  border: 1px solid var(--border-subtle);
+}
+
 .message-list-wrapper {
   position: relative;
   flex: 1;

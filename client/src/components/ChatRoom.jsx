@@ -86,6 +86,10 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
   const [openPickerId, setOpenPickerId] = useState(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState(null);
+  const [searching, setSearching] = useState(false);
 
   const listRef = useRef(null);
   const bottomRef = useRef(null);
@@ -122,6 +126,9 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
     setHasUnreadBelow(false);
     setHasMore(false);
     setReplyingTo(null);
+    setShowSearch(false);
+    setSearchQuery('');
+    setSearchResults(null);
 
     const loadMessages = async () => {
       setLoading(true);
@@ -541,6 +548,27 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
     }
   };
 
+  const handleSearchMessages = async (e) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults(null);
+      return;
+    }
+
+    setSearching(true);
+    try {
+      const { data } = await api.get(
+        `/rooms/${room._id}/messages/search?q=${encodeURIComponent(q)}`
+      );
+      setSearchResults(data.messages || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Search failed');
+    } finally {
+      setSearching(false);
+    }
+  };
+
   return (
     <section className="chat-room">
       <header className="chat-header">
@@ -554,6 +582,17 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
           <span className="chat-member-count">
             {room.members?.length || 0} member{room.members?.length === 1 ? '' : 's'}
           </span>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => {
+              setShowSearch((prev) => !prev);
+              setSearchResults(null);
+            }}
+            aria-label="Toggle message search"
+          >
+            {showSearch ? 'Close Search' : 'Search'}
+          </button>
           <button
             type="button"
             className="btn-secondary btn-sm"
@@ -574,6 +613,46 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
           )}
         </div>
       </header>
+
+      {showSearch && (
+        <div className="chat-search-panel">
+          <form className="chat-search-form" onSubmit={handleSearchMessages}>
+            <input
+              type="search"
+              className="sidebar-search-input"
+              placeholder={`Search in #${room.name}...`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              autoFocus
+            />
+            <button type="submit" className="btn-primary btn-sm" disabled={searching}>
+              {searching ? 'Searching...' : 'Find'}
+            </button>
+          </form>
+
+          {searchResults && (
+            <div className="chat-search-results">
+              {searchResults.length === 0 ? (
+                <p className="sidebar-muted">No matching messages found.</p>
+              ) : (
+                searchResults.map((item) => (
+                  <div key={item._id} className="chat-search-result-item">
+                    <div className="message-meta">
+                      <span className="message-sender">
+                        {getSenderName(item)}
+                      </span>
+                      <span className="message-time">
+                        {formatTimestamp(item.createdAt)}
+                      </span>
+                    </div>
+                    <p className="message-content">{item.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="sidebar-feedback sidebar-error chat-inline-error" role="alert">
