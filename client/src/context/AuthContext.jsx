@@ -83,8 +83,8 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
-  const updateProfile = useCallback(async ({ displayName, avatar }) => {
-    const { data } = await api.patch('/auth/profile', { displayName, avatar });
+  const updateProfile = useCallback(async ({ displayName, avatar, bio }) => {
+    const { data } = await api.patch('/auth/profile', { displayName, avatar, bio });
     if (data?.user) {
       localStorage.setItem('user', JSON.stringify(data.user));
       setUser(data.user);

@@ -1027,6 +1027,18 @@
   color: var(--text);
 }
 
+.profile-bio-input {
+  width: 100%;
+  resize: none;
+  font-family: inherit;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--text);
+}
+
 .avatar-grid {
   display: flex;
   flex-wrap: wrap;

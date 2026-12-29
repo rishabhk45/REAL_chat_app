@@ -8,6 +8,7 @@ function ProfileModal({ onClose }) {
   const { user, updateProfile } = useAuth();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [bio, setBio] = useState(user?.bio || '');
   const [saving, setSaving] = useState(false);
 
   const previewName = displayName.trim() || user?.username || '';
@@ -19,6 +20,7 @@ function ProfileModal({ onClose }) {
       await updateProfile({
         displayName: displayName.trim(),
         avatar,
+        bio: bio.trim(),
       });
       toast.success('Profile updated');
       onClose();
@@ -60,6 +62,19 @@ function ProfileModal({ onClose }) {
               placeholder={user?.username}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="profile-bio">Bio ({bio.length}/160)</label>
+            <textarea
+              id="profile-bio"
+              rows={2}
+              maxLength={160}
+              className="profile-bio-input"
+              placeholder="Tell others a little about yourself"
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
             />
           </div>
 
