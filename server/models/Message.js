@@ -18,6 +18,15 @@ const messageSchema = new mongoose.Schema(
       trim: true,
       maxlength: [1000, 'Message cannot exceed 1000 characters'],
     },
+    editedAt: {
+      type: Date,
+      default: null,
+    },
+    replyTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Message',
+      default: null,
+    },
     reactions: {
       type: [
         {
