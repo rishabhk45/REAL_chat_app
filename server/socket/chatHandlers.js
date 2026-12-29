@@ -139,7 +139,7 @@ export const registerChatHandlers = (io, socket) => {
 
   socket.on('sendMessage', async (payload, ack) => {
     try {
-      const { roomId, content } = payload ?? {};
+      const { roomId, content, replyTo } = payload ?? {};
 
       if (!roomId || !mongoose.Types.ObjectId.isValid(roomId)) {
         const message = 'Invalid room ID';
@@ -176,13 +176,35 @@ export const registerChatHandlers = (io, socket) => {
         return ack?.({ ok: false, error: message });
       }
 
+      let validReplyTo = null;
+      if (replyTo) {
+        if (!mongoose.Types.ObjectId.isValid(replyTo)) {
+          const message = 'Invalid reply message ID';
+          socket.emit('messageError', { message });
+          return ack?.({ ok: false, error: message });
+        }
+        const parentMessage = await Message.findOne({ _id: replyTo, room: roomId }).select('_id');
+        if (!parentMessage) {
+          const message = 'Referenced message not found in this room';
+          socket.emit('messageError', { message });
+          return ack?.({ ok: false, error: message });
+        }
+        validReplyTo = parentMessage._id;
+      }
+
       const createdMessage = await Message.create({
         room: roomId,
         sender: user._id,
         content: trimmedContent,
+        replyTo: validReplyTo,
       });
 
       await createdMessage.populate('sender', 'username');
+      await createdMessage.populate({
+        path: 'replyTo',
+        select: 'content sender',
+        populate: { path: 'sender', select: 'username' },
+      });
 
       io.to(roomId).emit('newMessage', createdMessage);
       for (const memberId of room.members) {
