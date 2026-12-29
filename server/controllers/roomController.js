@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Message from '../models/Message.js';
 import Room from '../models/Room.js';
 
 export const createRoom = async (req, res) => {
@@ -106,5 +107,39 @@ export const leaveRoom = async (req, res) => {
   } catch (error) {
     console.error('Leave room error:', error.message);
     return res.status(500).json({ message: 'Server error while leaving room' });
+  }
+};
+
+export const deleteRoom = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid room ID' });
+    }
+
+    const room = await Room.findById(id);
+    if (!room) {
+      return res.status(404).json({ message: 'Room not found' });
+    }
+
+    if (room.createdBy.toString() !== req.user._id.toString()) {
+      return res
+        .status(403)
+        .json({ message: 'Only the room creator can delete this room' });
+    }
+
+    await Message.deleteMany({ room: id });
+    await room.deleteOne();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('roomDeleted', { roomId: id });
+    }
+
+    return res.status(200).json({ message: 'Room deleted', roomId: id });
+  } catch (error) {
+    console.error('Delete room error:', error.message);
+    return res.status(500).json({ message: 'Server error while deleting room' });
   }
 };
