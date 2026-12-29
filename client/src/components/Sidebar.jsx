@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSocket } from '../context/SocketContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import Avatar from './Avatar.jsx';
 import ProfileModal from './ProfileModal.jsx';
 
-function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
+function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {}, searchInputRef }) {
   const { user, logout } = useAuth();
+  const { socket } = useSocket();
   const { isDark, toggleTheme } = useTheme();
 
   const [rooms, setRooms] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const localSearchRef = useRef(null);
+  const inputRef = searchInputRef || localSearchRef;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -37,6 +42,51 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   useEffect(() => {
     fetchRooms();
   }, [fetchRooms]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleRoomCreated = (payload) => {
+      const created = payload?.room;
+      if (!created?._id) return;
+      setRooms((prev) =>
+        prev.some((r) => r._id === created._id) ? prev : [created, ...prev]
+      );
+    };
+
+    const handleRoomUpdated = (payload) => {
+      const updated = payload?.room;
+      if (!updated?._id) return;
+      setRooms((prev) =>
+        prev.map((r) => (r._id === updated._id ? updated : r))
+      );
+    };
+
+    const handleRoomDeleted = (payload) => {
+      if (!payload?.roomId) return;
+      setRooms((prev) => prev.filter((r) => r._id !== payload.roomId));
+    };
+
+    socket.on('roomCreated', handleRoomCreated);
+    socket.on('roomUpdated', handleRoomUpdated);
+    socket.on('roomDeleted', handleRoomDeleted);
+
+    return () => {
+      socket.off('roomCreated', handleRoomCreated);
+      socket.off('roomUpdated', handleRoomUpdated);
+      socket.off('roomDeleted', handleRoomDeleted);
+    };
+  }, [socket]);
+
+  const filteredRooms = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return rooms;
+    return rooms.filter(
+      (room) =>
+        room.name.toLowerCase().includes(query) ||
+        (room.description || '').toLowerCase().includes(query)
+    );
+  }, [rooms, searchQuery]);
 
   const isMember = (room) => {
     if (!user?._id || !Array.isArray(room.members)) return false;
@@ -208,6 +258,18 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
         </div>
       )}
 
+      <div className="sidebar-search">
+        <input
+          ref={inputRef}
+          type="search"
+          className="sidebar-search-input"
+          placeholder="Search rooms... (Ctrl+K)"
+          aria-label="Search rooms"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </div>
+
       <div className="room-list">
         {loading ? (
           <div className="skeleton-list" aria-label="Loading rooms">
@@ -215,21 +277,27 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
               <div key={item} className="skeleton skeleton-room" />
             ))}
           </div>
-        ) : rooms.length === 0 ? (
+        ) : filteredRooms.length === 0 ? (
           <div className="empty-state">
-            <p className="empty-state-title">You have not joined any rooms.</p>
+            <p className="empty-state-title">
+              {searchQuery.trim()
+                ? 'No matching rooms found.'
+                : 'You have not joined any rooms.'}
+            </p>
             <p className="empty-state-subtitle">
-              Create your first room above to start chatting.
+              {searchQuery.trim()
+                ? 'Try a different keyword.'
+                : 'Create your first room above to start chatting.'}
             </p>
           </div>
         ) : (
           <>
-            {!rooms.some((room) => isMember(room)) && (
+            {!searchQuery.trim() && !rooms.some((room) => isMember(room)) && (
               <p className="empty-state-hint">
                 You have not joined any rooms. Click Join on a room below.
               </p>
             )}
-            {rooms.map((room) => {
+            {filteredRooms.map((room) => {
             const active = activeRoom?._id === room._id;
             const joined = isMember(room);
             const unread = unreadCounts[room._id] || 0;
