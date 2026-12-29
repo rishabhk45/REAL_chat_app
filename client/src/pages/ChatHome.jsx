@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChatRoom from '../components/ChatRoom.jsx';
 import OnlineUsers from '../components/OnlineUsers.jsx';
+import ShortcutsModal from '../components/ShortcutsModal.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
@@ -14,9 +15,11 @@ function ChatHome() {
   const [unreadCounts, setUnreadCounts] = useState({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   const activeRoomIdRef = useRef(null);
   const seenMessageIdsRef = useRef(new Set());
+  const roomSearchInputRef = useRef(null);
 
   useEffect(() => {
     activeRoomIdRef.current = activeRoom?._id || null;
@@ -38,6 +41,10 @@ function ChatHome() {
       if (e.key === 'Escape') {
         setSidebarOpen(false);
         setOnlineOpen(false);
+        setShowShortcuts(false);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault();
+        setShowShortcuts((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -203,6 +210,10 @@ function ChatHome() {
         <div className={`online-drawer ${onlineOpen ? 'open' : ''}`}>
           <OnlineUsers users={onlineUsers} />
         </div>
+      )}
+
+      {showShortcuts && (
+        <ShortcutsModal onClose={() => setShowShortcuts(false)} />
       )}
     </div>
   );

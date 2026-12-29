@@ -1064,6 +1064,37 @@
   margin-top: 0.5rem;
 }
 
+.shortcuts-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.88rem;
+}
+
+.shortcut-desc {
+  color: var(--muted);
+}
+
+.shortcut-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--text);
+  white-space: nowrap;
+}
+
 @media (max-width: 1024px) {
   .chat-layout.with-online {
     grid-template-columns: 260px minmax(0, 1fr) 190px;
