@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
+import ConfirmModal from './ConfirmModal.jsx';
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_THRESHOLD_PX = 100;
@@ -75,6 +76,7 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+  const [confirmDeleteMessageId, setConfirmDeleteMessageId] = useState(null);
   const [openPickerId, setOpenPickerId] = useState(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
@@ -385,15 +387,20 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     });
   };
 
-  const handleDeleteMessage = async (messageId) => {
-    const confirmed = window.confirm('Delete this message? This cannot be undone.');
-    if (!confirmed) return;
+  const handleDeleteMessage = (messageId) => {
+    setConfirmDeleteMessageId(messageId);
+  };
+
+  const confirmDeleteMessage = async () => {
+    const messageId = confirmDeleteMessageId;
+    if (!messageId) return;
 
     setError('');
     setDeletingId(messageId);
     try {
       await api.delete(`/messages/${messageId}`);
       setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+      setConfirmDeleteMessageId(null);
       toast.success('Message deleted');
     } catch (err) {
       const message = err.response?.data?.message || 'Failed to delete message.';
@@ -640,6 +647,18 @@ function ChatRoom({ room, onOnlineUsersChange }) {
           Send
         </button>
       </form>
+
+      {confirmDeleteMessageId && (
+        <ConfirmModal
+          title="Delete message?"
+          message="This message will be permanently deleted for everyone in this room."
+          confirmLabel="Delete"
+          danger
+          loading={deletingId === confirmDeleteMessageId}
+          onConfirm={confirmDeleteMessage}
+          onCancel={() => setConfirmDeleteMessageId(null)}
+        />
+      )}
     </section>
   );
 }

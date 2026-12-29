@@ -256,6 +256,31 @@
   background-color: var(--surface-hover);
 }
 
+.btn-danger {
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background-color: #dc2626;
+  color: #ffffff;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirm-modal-message {
+  font-size: 0.92rem;
+  color: var(--muted);
+  margin-bottom: 1.15rem;
+}
+
 .btn-sm {
   padding: 0.35rem 0.65rem;
   font-size: 0.78rem;
