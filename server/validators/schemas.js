@@ -55,4 +55,17 @@ export const updateProfileSchema = z.object({
     .trim()
     .max(300, 'Avatar value is too long')
     .optional(),
+  bio: z
+    .string()
+    .trim()
+    .max(160, 'Bio cannot exceed 160 characters')
+    .optional(),
+});
+
+export const editMessageSchema = z.object({
+  content: z
+    .string({ error: 'Message content is required' })
+    .trim()
+    .min(1, 'Message content cannot be empty')
+    .max(1000, 'Message cannot exceed 1000 characters'),
 });
