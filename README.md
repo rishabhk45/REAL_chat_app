@@ -5,7 +5,7 @@ A full-stack real-time chat application built with the MERN stack and Socket.IO,
 - **Live Demo:** https://real-chat-app-plum.vercel.app
 - **Backend API URL:** https://real-chat-app-oagb.onrender.com/api
 - **Health Check:** https://real-chat-app-oagb.onrender.com/api/health
-- **Deployment Guide:** See [DEPLOYMENT.md](./DEPLOYMENT.md)
+- **Docs:** [API Reference](./API.md) · [Architecture](./ARCHITECTURE.md) · [Deployment Guide](./DEPLOYMENT.md) · [Changelog](./CHANGELOG.md)
 
 ---
 
@@ -26,10 +26,13 @@ A full-stack real-time chat application built with the MERN stack and Socket.IO,
 - **Collaboration & UX**
   - Multi-tab-safe online users panel with green status indicators
   - Debounced typing indicators (`2s` inactivity timeout)
-  - Unread message counter badges on inactive rooms
-  - Delete own messages with confirmation dialog and real-time removal
+  - Unread message counter badges on inactive rooms and browser tab title counter (`(N) Chat App`)
+  - Edit and delete own messages with custom confirmation modal and real-time sync
+  - Reply/quote messages, copy message text, and in-room message search
+  - Leave rooms, delete own rooms (cascading messages), and live sidebar room search (`Ctrl+K`)
   - Toggleable emoji reactions (`👍`, `❤️`, `😂`, `😮`, `🔥`) synced across all clients
-  - Editable display name and preset or initials-based avatars (`PATCH /api/auth/profile`)
+  - Editable display name, bio (160 chars), and preset or initials-based avatars (`PATCH /api/auth/profile`)
+  - Dark / light theme toggle, keyboard shortcuts modal (`Ctrl+/`), password visibility toggles
   - Loading skeletons, friendly empty states, toast notifications (`react-hot-toast`), and automatic socket reconnection banner
   - Responsive CSS Grid & Flexbox layout with mobile hamburger sidebar and online-users drawer
 
@@ -197,6 +200,17 @@ npm run build
 | :--- | :---: | :--- | :--- |
 | `VITE_API_URL` | Prod | `/api` | Backend REST API base URL (include `/api`) |
 | `VITE_SOCKET_URL` | Prod | Same origin | Backend Socket.IO server origin (no `/api` suffix) |
+
+---
+
+## Running Tests
+
+```bash
+cd server
+npm test
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs server unit tests and the client production build on every push and pull request to `main`.
 
 ---
 
