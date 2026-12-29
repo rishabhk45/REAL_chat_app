@@ -26,6 +26,11 @@ export const createRoom = async (req, res) => {
 
     await room.populate('createdBy', 'username');
 
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('roomCreated', { room });
+    }
+
     return res.status(201).json({ room });
   } catch (error) {
     if (error.name === 'ValidationError') {
@@ -71,6 +76,11 @@ export const joinRoom = async (req, res) => {
 
     if (!room) {
       return res.status(404).json({ message: 'Room not found' });
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('roomUpdated', { room });
     }
 
     return res.status(200).json({ room });
