@@ -4,6 +4,9 @@ import Room from '../models/Room.js';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
+const MAX_SEARCH_RESULTS = 50;
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const getRoomMessages = async (req, res) => {
   try {
@@ -75,6 +78,46 @@ export const getRoomMessages = async (req, res) => {
   } catch (error) {
     console.error('Get room messages error:', error.message);
     return res.status(500).json({ message: 'Server error while fetching messages' });
+  }
+};
+
+export const searchRoomMessages = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid room ID' });
+    }
+
+    if (!rawQuery) {
+      return res.status(400).json({ message: 'Search query is required' });
+    }
+
+    const room = await Room.findById(id).select('members');
+    if (!room) {
+      return res.status(404).json({ message: 'Room not found' });
+    }
+
+    const isMember = room.members.some(
+      (memberId) => memberId.toString() === req.user._id.toString()
+    );
+    if (!isMember) {
+      return res
+        .status(403)
+        .json({ message: 'You must join this room to search messages' });
+    }
+
+    const regex = new RegExp(escapeRegex(rawQuery), 'i');
+    const messages = await Message.find({ room: id, content: regex })
+      .sort({ createdAt: -1 })
+      .limit(MAX_SEARCH_RESULTS)
+      .populate('sender', 'username');
+
+    return res.status(200).json({ messages });
+  } catch (error) {
+    console.error('Search room messages error:', error.message);
+    return res.status(500).json({ message: 'Server error while searching messages' });
   }
 };
 
