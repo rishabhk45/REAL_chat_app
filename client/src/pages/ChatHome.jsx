@@ -23,6 +23,17 @@ function ChatHome() {
   }, [activeRoom]);
 
   useEffect(() => {
+    const totalUnread = Object.values(unreadCounts).reduce(
+      (sum, count) => sum + (Number.isFinite(count) ? count : 0),
+      0
+    );
+    document.title = totalUnread > 0 ? `(${totalUnread}) Chat App` : 'Chat App';
+    return () => {
+      document.title = 'Chat App';
+    };
+  }, [unreadCounts]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setSidebarOpen(false);
