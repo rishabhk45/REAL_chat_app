@@ -527,6 +527,32 @@
   font-weight: 600;
 }
 
+.message-inline-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+  opacity: 0.85;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.message-inline-btn:hover {
+  opacity: 1;
+  background-color: var(--surface-hover);
+}
+
+.message-inline-btn.own {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.message-inline-btn.own:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
 .message-delete-btn {
   background: transparent;
   border: none;

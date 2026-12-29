@@ -393,6 +393,15 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
     typingText = `${typingNames.length} people are typing...`;
   }
 
+  const handleCopyMessage = async (content) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      toast.success('Copied to clipboard');
+    } catch {
+      toast.error('Unable to copy message');
+    }
+  };
+
   const handleToggleReaction = (messageId, emoji) => {
     if (!socket || !connected) return;
     setError('');
@@ -682,6 +691,14 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
                                 {formatTimestamp(message.createdAt)}
                               </span>
                             )}
+                            <button
+                              type="button"
+                              className={`message-inline-btn ${isOwn ? 'own' : ''}`}
+                              onClick={() => handleCopyMessage(message.content)}
+                              aria-label="Copy message"
+                            >
+                              Copy
+                            </button>
                             {isOwn && (
                               <button
                                 type="button"
