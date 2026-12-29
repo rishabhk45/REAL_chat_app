@@ -59,7 +59,12 @@ export const getRoomMessages = async (req, res) => {
     const fetched = await Message.find(filter)
       .sort({ createdAt: -1, _id: -1 })
       .limit(limit + 1)
-      .populate('sender', 'username');
+      .populate('sender', 'username')
+      .populate({
+        path: 'replyTo',
+        select: 'content sender',
+        populate: { path: 'sender', select: 'username' },
+      });
 
     const hasMore = fetched.length > limit;
     const page = hasMore ? fetched.slice(0, limit) : fetched;
@@ -70,6 +75,50 @@ export const getRoomMessages = async (req, res) => {
   } catch (error) {
     console.error('Get room messages error:', error.message);
     return res.status(500).json({ message: 'Server error while fetching messages' });
+  }
+};
+
+export const editMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { content } = req.body ?? {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid message ID' });
+    }
+
+    const message = await Message.findById(id);
+    if (!message) {
+      return res.status(404).json({ message: 'Message not found' });
+    }
+
+    if (message.sender.toString() !== req.user._id.toString()) {
+      return res
+        .status(403)
+        .json({ message: 'You can only edit your own messages' });
+    }
+
+    message.content = content;
+    message.editedAt = new Date();
+    await message.save();
+
+    await message.populate('sender', 'username');
+    await message.populate({
+      path: 'replyTo',
+      select: 'content sender',
+      populate: { path: 'sender', select: 'username' },
+    });
+
+    const roomId = message.room.toString();
+    const io = req.app.get('io');
+    if (io) {
+      io.to(roomId).emit('messageUpdated', { roomId, message });
+    }
+
+    return res.status(200).json({ message });
+  } catch (error) {
+    console.error('Edit message error:', error.message);
+    return res.status(500).json({ message: 'Server error while editing message' });
   }
 };
 
