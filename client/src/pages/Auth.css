@@ -10,7 +10,7 @@
   width: 100%;
   max-width: 400px;
   background-color: var(--surface);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 2rem;
   box-shadow: 0 10px 25px -5px rgba(17, 24, 39, 0.08),

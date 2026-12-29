@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../api/axios.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import Avatar from './Avatar.jsx';
 import ProfileModal from './ProfileModal.jsx';
 
 function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
 
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,9 +124,20 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {} }) {
             </p>
           </div>
         </button>
-        <button type="button" className="btn-secondary btn-sm" onClick={logout}>
-          Log Out
-        </button>
+        <div className="sidebar-header-actions">
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+          >
+            {isDark ? '☀️' : '🌙'}
+          </button>
+          <button type="button" className="btn-secondary btn-sm" onClick={logout}>
+            Log Out
+          </button>
+        </div>
       </div>
 
       {showProfileModal && (
