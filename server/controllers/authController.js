@@ -122,6 +122,9 @@ export const updateProfile = async (req, res, next) => {
     if (typeof req.body.avatar === 'string') {
       updates.avatar = req.body.avatar;
     }
+    if (typeof req.body.bio === 'string') {
+      updates.bio = req.body.bio;
+    }
 
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
