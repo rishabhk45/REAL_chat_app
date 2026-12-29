@@ -75,6 +75,7 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [editDraft, setEditDraft] = useState('');
@@ -120,6 +121,7 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
     scrollRestoreRef.current = null;
     setHasUnreadBelow(false);
     setHasMore(false);
+    setReplyingTo(null);
 
     const loadMessages = async () => {
       setLoading(true);
@@ -478,12 +480,20 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
 
     setError('');
     const previousDraft = draft;
+    const previousReply = replyingTo;
     setDraft('');
+    setReplyingTo(null);
 
-    socket.emit('sendMessage', { roomId: room._id, content: trimmed }, (ack) => {
+    const payload = { roomId: room._id, content: trimmed };
+    if (previousReply?._id) {
+      payload.replyTo = previousReply._id;
+    }
+
+    socket.emit('sendMessage', payload, (ack) => {
       if (ack && !ack.ok) {
         setError(ack.error || 'Failed to send message.');
         setDraft(previousDraft);
+        setReplyingTo(previousReply);
       }
     });
   };
@@ -649,6 +659,17 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
                           </span>
                         </div>
                       )}
+                      {message.replyTo && typeof message.replyTo === 'object' && (
+                        <div className={`reply-quote ${isOwn ? 'own' : ''}`}>
+                          <span className="reply-quote-author">
+                            {message.replyTo.sender?.username || 'Message'}
+                          </span>
+                          <span className="reply-quote-text">
+                            {message.replyTo.content}
+                          </span>
+                        </div>
+                      )}
+
                       {editingMessageId === message._id ? (
                         <form className="edit-message-form" onSubmit={handleSaveEdit}>
                           <textarea
@@ -691,6 +712,14 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
                                 {formatTimestamp(message.createdAt)}
                               </span>
                             )}
+                            <button
+                              type="button"
+                              className={`message-inline-btn ${isOwn ? 'own' : ''}`}
+                              onClick={() => setReplyingTo(message)}
+                              aria-label="Reply to message"
+                            >
+                              Reply
+                            </button>
                             <button
                               type="button"
                               className={`message-inline-btn ${isOwn ? 'own' : ''}`}
@@ -790,6 +819,25 @@ function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
       <div className="typing-indicator" aria-live="polite">
         {typingText}
       </div>
+
+      {replyingTo && (
+        <div className="reply-preview-bar">
+          <div className="reply-preview-content">
+            <span className="reply-preview-label">
+              Replying to {getSenderName(replyingTo)}
+            </span>
+            <span className="reply-preview-text">{replyingTo.content}</span>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setReplyingTo(null)}
+            aria-label="Cancel reply"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <form className="message-input-form" onSubmit={handleSubmit}>
         <textarea
