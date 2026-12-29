@@ -358,6 +358,13 @@
   color: var(--muted);
 }
 
+.chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .chat-member-count {
   font-size: 0.8rem;
   color: var(--muted);

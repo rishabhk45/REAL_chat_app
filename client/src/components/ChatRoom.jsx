@@ -66,7 +66,7 @@ const formatTimestamp = (isoString) => {
   return `${day}, ${time}`;
 };
 
-function ChatRoom({ room, onOnlineUsersChange }) {
+function ChatRoom({ room, onOnlineUsersChange, onRoomExited }) {
   const { user } = useAuth();
   const { socket, connected } = useSocket();
   const [messages, setMessages] = useState([]);
@@ -77,6 +77,8 @@ function ChatRoom({ room, onOnlineUsersChange }) {
   const [draft, setDraft] = useState('');
   const [deletingId, setDeletingId] = useState(null);
   const [confirmDeleteMessageId, setConfirmDeleteMessageId] = useState(null);
+  const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false);
+  const [roomActionLoading, setRoomActionLoading] = useState(false);
   const [openPickerId, setOpenPickerId] = useState(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
@@ -439,6 +441,37 @@ function ChatRoom({ room, onOnlineUsersChange }) {
     }
   };
 
+  const creatorId =
+    typeof room.createdBy === 'string' ? room.createdBy : room.createdBy?._id;
+  const isCreator = Boolean(creatorId && user?._id && creatorId === user._id);
+
+  const handleLeaveRoom = async () => {
+    setRoomActionLoading(true);
+    try {
+      await api.post(`/rooms/${room._id}/leave`);
+      toast.success(`Left #${room.name}`);
+      onRoomExited?.();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to leave room');
+    } finally {
+      setRoomActionLoading(false);
+    }
+  };
+
+  const handleConfirmDeleteRoom = async () => {
+    setRoomActionLoading(true);
+    try {
+      await api.delete(`/rooms/${room._id}`);
+      toast.success(`Deleted #${room.name}`);
+      setConfirmDeleteRoom(false);
+      onRoomExited?.();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete room');
+    } finally {
+      setRoomActionLoading(false);
+    }
+  };
+
   return (
     <section className="chat-room">
       <header className="chat-header">
@@ -448,9 +481,29 @@ function ChatRoom({ room, onOnlineUsersChange }) {
             <p className="chat-header-desc">{room.description}</p>
           )}
         </div>
-        <span className="chat-member-count">
-          {room.members?.length || 0} member{room.members?.length === 1 ? '' : 's'}
-        </span>
+        <div className="chat-header-actions">
+          <span className="chat-member-count">
+            {room.members?.length || 0} member{room.members?.length === 1 ? '' : 's'}
+          </span>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={handleLeaveRoom}
+            disabled={roomActionLoading}
+          >
+            Leave
+          </button>
+          {isCreator && (
+            <button
+              type="button"
+              className="btn-danger btn-sm"
+              onClick={() => setConfirmDeleteRoom(true)}
+              disabled={roomActionLoading}
+            >
+              Delete Room
+            </button>
+          )}
+        </div>
       </header>
 
       {error && (
@@ -657,6 +710,18 @@ function ChatRoom({ room, onOnlineUsersChange }) {
           loading={deletingId === confirmDeleteMessageId}
           onConfirm={confirmDeleteMessage}
           onCancel={() => setConfirmDeleteMessageId(null)}
+        />
+      )}
+
+      {confirmDeleteRoom && (
+        <ConfirmModal
+          title={`Delete #${room.name}?`}
+          message="This permanently removes the room and all messages in it for every member."
+          confirmLabel="Delete Room"
+          danger
+          loading={roomActionLoading}
+          onConfirm={handleConfirmDeleteRoom}
+          onCancel={() => setConfirmDeleteRoom(false)}
         />
       )}
     </section>

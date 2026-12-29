@@ -76,12 +76,33 @@ function ChatHome() {
       recordUnread(payload?.roomId, payload?.messageId, payload?.senderId);
     };
 
+    const handleRoomUpdated = (payload) => {
+      const updated = payload?.room;
+      if (!updated?._id) return;
+      setActiveRoom((prev) => (prev?._id === updated._id ? updated : prev));
+    };
+
+    const handleRoomDeleted = (payload) => {
+      if (!payload?.roomId) return;
+      setActiveRoom((prev) => (prev?._id === payload.roomId ? null : prev));
+      setUnreadCounts((prev) => {
+        if (!prev[payload.roomId]) return prev;
+        const next = { ...prev };
+        delete next[payload.roomId];
+        return next;
+      });
+    };
+
     socket.on('newMessage', handleNewMessage);
     socket.on('roomNotification', handleRoomNotification);
+    socket.on('roomUpdated', handleRoomUpdated);
+    socket.on('roomDeleted', handleRoomDeleted);
 
     return () => {
       socket.off('newMessage', handleNewMessage);
       socket.off('roomNotification', handleRoomNotification);
+      socket.off('roomUpdated', handleRoomUpdated);
+      socket.off('roomDeleted', handleRoomDeleted);
     };
   }, [socket, user?._id]);
 
@@ -154,7 +175,11 @@ function ChatHome() {
           </div>
         )}
         {activeRoom ? (
-          <ChatRoom room={activeRoom} onOnlineUsersChange={setOnlineUsers} />
+          <ChatRoom
+            room={activeRoom}
+            onOnlineUsersChange={setOnlineUsers}
+            onRoomExited={() => setActiveRoom(null)}
+          />
         ) : (
           <div className="chat-placeholder">
             <h2>Select a room</h2>
