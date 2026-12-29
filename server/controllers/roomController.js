@@ -78,3 +78,33 @@ export const joinRoom = async (req, res) => {
     return res.status(500).json({ message: 'Server error while joining room' });
   }
 };
+
+export const leaveRoom = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid room ID' });
+    }
+
+    const room = await Room.findByIdAndUpdate(
+      id,
+      { $pull: { members: req.user._id } },
+      { returnDocument: 'after' }
+    ).populate('createdBy', 'username');
+
+    if (!room) {
+      return res.status(404).json({ message: 'Room not found' });
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('roomUpdated', { room });
+    }
+
+    return res.status(200).json({ room });
+  } catch (error) {
+    console.error('Leave room error:', error.message);
+    return res.status(500).json({ message: 'Server error while leaving room' });
+  }
+};
