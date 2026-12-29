@@ -7,7 +7,13 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import Avatar from './Avatar.jsx';
 import ProfileModal from './ProfileModal.jsx';
 
-function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {}, searchInputRef }) {
+function Sidebar({
+  activeRoom,
+  onSelectRoom,
+  unreadCounts = {},
+  searchInputRef,
+  onOpenShortcuts,
+}) {
   const { user, logout } = useAuth();
   const { socket } = useSocket();
   const { isDark, toggleTheme } = useTheme();
@@ -175,6 +181,17 @@ function Sidebar({ activeRoom, onSelectRoom, unreadCounts = {}, searchInputRef }
           </div>
         </button>
         <div className="sidebar-header-actions">
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={onOpenShortcuts}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (Ctrl+/)"
+            >
+              ?
+            </button>
+          )}
           <button
             type="button"
             className="btn-secondary btn-sm"

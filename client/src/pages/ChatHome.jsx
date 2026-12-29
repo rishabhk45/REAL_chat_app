@@ -45,6 +45,10 @@ function ChatHome() {
       } else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
         e.preventDefault();
         setShowShortcuts((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSidebarOpen(true);
+        roomSearchInputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -178,6 +182,8 @@ function ChatHome() {
           activeRoom={activeRoom}
           onSelectRoom={handleSelectRoom}
           unreadCounts={unreadCounts}
+          searchInputRef={roomSearchInputRef}
+          onOpenShortcuts={() => setShowShortcuts(true)}
         />
       </div>
 
